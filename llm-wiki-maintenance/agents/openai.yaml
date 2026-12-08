@@ -1,0 +1,4 @@
+interface:
+  display_name: "LLM Wiki Maintenance"
+  short_description: "管理專案 LLM_WIKI（init / ingest / query / lint）並實測 SHA-256 與連結錨點"
+  default_prompt: "Use $llm-wiki-maintenance to initialize, ingest new raw sources, query, or verify links, anchors, and SHA-256 integrity of LLM_WIKI."

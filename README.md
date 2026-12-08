@@ -9,6 +9,7 @@ cdfq-skill-kit/
 ├── analyze-code/                 # Skill：嵌入式／系統級專案唯讀架構與品質分析
 ├── code-style/                   # Skill：跨語言與 C/C++ 程式碼風格、命名、安全與審查標準
 ├── extract-spec/                 # Skill：自動化大型 Spec PDF 拆章規劃、切分與 Wiki 萃取
+├── llm-wiki-maintenance/         # Skill：管理專案 LLM_WIKI（init / ingest / query / lint / 驗證）
 ├── logging-style/                # Skill：跨語言結構化 Logging 規範與敏感資訊遮罩
 ├── pdf-to-wiki/                  # Skill：單章／小型 Spec PDF 轉 LLM Wiki Markdown（含過大防呆）
 └── llm-wiki/                     # 領域知識庫、規格萃取 Prompt 與切分工具
@@ -33,6 +34,7 @@ cdfq-skill-kit/
 | [analyze-code](analyze-code/SKILL.md) | 架構健檢、模組化與效能分析 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出附證據的重構建議報告。 |
 | [code-style](code-style/SKILL.md) | 撰寫、重構、遷移或審查程式碼 | 含跨語言工程原則（[core-principles.md](code-style/references/core-principles.md)、[acronym-rules.md](code-style/references/acronym-rules.md)）及完整 C/C++ 規範（[cpp-coding-style.md](code-style/references/cpp-coding-style.md)、[cpp-hungarian-notation.md](code-style/references/cpp-hungarian-notation.md)）。 |
 | [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 在 IDE Agent 自動完成目錄盤點、寫入 `.tmp/` 切分清單、切出單章 PDF 與整理 LLM Wiki 草稿。 |
+| [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
 | [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 跨語言 `[context] Message.` 結構、6 級 Log Level 語意、One Boundary One Log、Exception context 與密碼遮罩規範。 |
 | [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki | 依 `spec-chapter-extract` 將單一小型 PDF（≤ 30 頁）轉成可查證 Markdown；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
 
@@ -55,11 +57,12 @@ cdfq-skill-kit/
 
 ```bash
 # 範例：以 symlink 掛載到全域 skills 目錄（請依實際工具路徑調整）
-ln -s /path/to/cdfq-skill-kit/analyze-code  ~/.gemini/antigravity/skills/analyze-code
-ln -s /path/to/cdfq-skill-kit/code-style    ~/.gemini/antigravity/skills/code-style
-ln -s /path/to/cdfq-skill-kit/extract-spec  ~/.gemini/antigravity/skills/extract-spec
-ln -s /path/to/cdfq-skill-kit/logging-style ~/.gemini/antigravity/skills/logging-style
-ln -s /path/to/cdfq-skill-kit/pdf-to-wiki   ~/.gemini/antigravity/skills/pdf-to-wiki
+ln -s /path/to/cdfq-skill-kit/analyze-code         ~/.gemini/antigravity/skills/analyze-code
+ln -s /path/to/cdfq-skill-kit/code-style           ~/.gemini/antigravity/skills/code-style
+ln -s /path/to/cdfq-skill-kit/extract-spec         ~/.gemini/antigravity/skills/extract-spec
+ln -s /path/to/cdfq-skill-kit/llm-wiki-maintenance ~/.gemini/antigravity/skills/llm-wiki-maintenance
+ln -s /path/to/cdfq-skill-kit/logging-style        ~/.gemini/antigravity/skills/logging-style
+ln -s /path/to/cdfq-skill-kit/pdf-to-wiki          ~/.gemini/antigravity/skills/pdf-to-wiki
 ```
 
 更新倉庫內容時只需 `git pull`，透過 symlink 掛載的 Skill 即會自動同步。
