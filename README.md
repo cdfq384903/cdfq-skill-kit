@@ -83,7 +83,7 @@ cdfq-skill-kit/
 
 | Skill | 一句話指令範例 | 預期結果 / 注意事項 |
 |---|---|---|
-| `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與關鍵觀察` | 預設僅在對話輸出報告（指定路徑時才存檔）；含專案目標、Mermaid 架構圖、建置／操作方式、輕量 SBOM、「要改 XXX 去哪裡」與風險證據。 |
+| `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與關鍵觀察`（或指定特定模組做重構藍圖） | 支援**全專案導覽**與**局部深挖／重構設計**雙模式；預設僅在對話輸出報告（指定路徑時才存檔）。 |
 | `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 自動依語言載入規範（C/C++ 含輕量匈牙利命名），並先查 `LLM_WIKI/` 領域縮寫。 |
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 沿用專案既有 logger，轉成 `[key:value] Message.` 結構並檢查密碼遮罩。 |
 | `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 讀取目錄、寫入 `.tmp/<spec>-plan.txt` 並切出 15～30 頁小 PDF 至 `.tmp/`。 |

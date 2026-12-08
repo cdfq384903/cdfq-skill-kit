@@ -9,9 +9,11 @@
 
 ## 目錄與檔案
 
-- [SKILL.md](SKILL.md)：定義唯讀界線、5 步分析流程、Mermaid 相容規範與精簡建議原則。
+- [SKILL.md](SKILL.md)：定義唯讀界線、雙模式切換（全專案導覽 vs 局部深挖）、Mermaid 相容規範與建議原則。
 - [analysis-checklist.md](references/analysis-checklist.md)：專案定位、建置／SBOM 與修改導航、C/C++ 模組化與效能檢查清單。
-- [report-template.md](references/report-template.md)：6 段式標準輸出報告模板（總覽與目標、Mermaid 架構與流程、建置操作／輕量 SBOM／核心模組／修改導航、關鍵工程觀察、風險清單、精簡微調與路線圖）。
+- [report-template.md](references/report-template.md)：
+  - **模式 A（全專案導覽，預設）**：6 段式總覽報告（專案目標、Mermaid 架構圖、建置／輕量 SBOM／修改導航、關鍵觀察、風險清單、精簡微調與路線圖）。
+  - **模式 B（局部深挖與重構規劃）**：4 段式聚焦報告（模組邊界與圖示、現況機制拆解、模組風險、純 C 重構設計藍圖與分步遷移）。
 - [openai.yaml](agents/openai.yaml)：UI 顯示名稱與預設提示詞。
 
 ## 怎麼用
@@ -20,6 +22,10 @@
 
 ```text
 用 /analyze-code 唯讀分析這個專案的架構、關鍵參數與重要工程觀察。
+```
+
+```text
+用 /analyze-code 專注分析 CmisMemory.c/.h 與 I3cTargetApp.c 的協議狀態機，規劃純 C 重構藍圖。
 ```
 
 ```text
