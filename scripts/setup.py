@@ -23,6 +23,14 @@ AGENT_SKILL_DIRS = {
     "agents": Path.home() / ".agents" / "skills",
 }
 
+NPX_AGENT_MAP = {
+    "antigravity": "antigravity",
+    "cursor": "cursor",
+    "claude": "claude-code",
+    "codex": "codex",
+    "agents": "codex",
+}
+
 
 def discover_local_skills(repo_root: Path) -> list[Path]:
     """Return sorted root-level directories containing SKILL.md."""
@@ -72,12 +80,13 @@ def install_local_symlinks(
 
     for skill_dir in local_skills:
         link_path = target_dir / skill_dir.name
-        print(f"[local-symlink] {link_path} -> {skill_dir}")
         if dry_run:
+            print(f"[local-link] {link_path} -> {skill_dir}")
             continue
         remove_existing_target(link_path)
         try:
             link_path.symlink_to(skill_dir, target_is_directory=True)
+            print(f"[local-symlink] {link_path} -> {skill_dir}")
         except OSError:
             if sys.platform != "win32":
                 raise
@@ -95,7 +104,7 @@ def install_local_symlinks(
 
 
 def resolve_git_method(preferred: str) -> str:
-    """Choose between npx and git fallback."""
+    """Choose between git (preferred) and npx fallback."""
     if preferred == "npx":
         if not shutil.which("npx"):
             raise RuntimeError("--method npx requested, but 'npx' is not installed.")
@@ -105,16 +114,24 @@ def resolve_git_method(preferred: str) -> str:
             raise RuntimeError("--method git requested, but 'git' is not installed.")
         return "git"
 
-    if shutil.which("npx"):
-        return "npx"
     if shutil.which("git"):
         return "git"
-    raise RuntimeError("Neither 'npx' nor 'git' is installed.")
+    if shutil.which("npx"):
+        return "npx"
+    raise RuntimeError("Neither 'git' nor 'npx' is installed.")
 
 
-def install_via_npx(entries: list[dict[str, str]], dry_run: bool) -> None:
-    """Install third-party skills globally via Vercel skills CLI."""
+def install_via_npx(
+    entries: list[dict[str, str]], agent_names: list[str], dry_run: bool
+) -> None:
+    """Install third-party skills globally via Vercel skills CLI for selected agents."""
     npx_bin = shutil.which("npx") or "npx"
+    npx_agents: list[str] = []
+    for name in agent_names:
+        mapped = NPX_AGENT_MAP.get(name)
+        if mapped and mapped not in npx_agents:
+            npx_agents.append(mapped)
+
     by_repo: dict[str, list[str]] = {}
     for entry in entries:
         by_repo.setdefault(entry["repo"], []).append(entry["name"])
@@ -123,6 +140,9 @@ def install_via_npx(entries: list[dict[str, str]], dry_run: bool) -> None:
         cmd = [npx_bin, "--yes", "skills", "add", repo]
         for name in names:
             cmd.extend(["--skill", name])
+        if npx_agents:
+            cmd.append("--agent")
+            cmd.extend(npx_agents)
         cmd.extend(["--global", "-y"])
         print(f"[npx] {' '.join(cmd)}")
         if dry_run:
@@ -216,7 +236,7 @@ def copy_third_party_to_target(
         print(f"[3rd-party] {dst_dir} <- {src_dir}")
 
 
-def detect_installed_agent_dirs() -> list[Path]:
+def detect_installed_agents() -> tuple[list[Path], list[str]]:
     """Auto-detect existing agent config directories on the current machine."""
     detected: list[tuple[str, Path]] = []
     for agent_name, skills_dir in AGENT_SKILL_DIRS.items():
@@ -224,26 +244,30 @@ def detect_installed_agent_dirs() -> list[Path]:
             detected.append((agent_name, skills_dir))
 
     if detected:
-        names = ", ".join(name for name, _ in detected)
-        print(f"[auto-detect] found installed agents: {names}")
-        return [skills_dir for _, skills_dir in detected]
+        names = [name for name, _ in detected]
+        print(f"[auto-detect] found installed agents: {', '.join(names)}")
+        return [skills_dir for _, skills_dir in detected], names
 
     print("[auto-detect] no existing agent folders found; defaulting to antigravity")
-    return [AGENT_SKILL_DIRS["antigravity"]]
+    return [AGENT_SKILL_DIRS["antigravity"]], ["antigravity"]
 
 
-def resolve_target_dirs(args: argparse.Namespace) -> list[Path]:
-    """Resolve target skill directories from CLI flags or auto-detection."""
+def resolve_targets(args: argparse.Namespace) -> tuple[list[Path], list[str]]:
+    """Resolve target skill directories and logical agent names from CLI flags or auto-detection."""
     if args.target:
-        return [Path(p).expanduser().resolve() for p in args.target]
+        return [Path(p).expanduser().resolve() for p in args.target], []
     if args.all:
-        return list(AGENT_SKILL_DIRS.values())
+        return list(AGENT_SKILL_DIRS.values()), list(AGENT_SKILL_DIRS.keys())
 
-    selected: list[Path] = []
+    selected_dirs: list[Path] = []
+    selected_names: list[str] = []
     for agent_name, agent_path in AGENT_SKILL_DIRS.items():
         if getattr(args, agent_name):
-            selected.append(agent_path)
-    return selected or detect_installed_agent_dirs()
+            selected_dirs.append(agent_path)
+            selected_names.append(agent_name)
+    if selected_dirs:
+        return selected_dirs, selected_names
+    return detect_installed_agents()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -266,7 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--method",
         choices=["auto", "npx", "git"],
         default="auto",
-        help="Method for third-party skills (default: auto; prefers npx, falls back to git).",
+        help="Method for third-party skills (default: auto; prefers git, falls back to npx).",
     )
     parser.add_argument(
         "--local-only",
@@ -287,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     local_skills = discover_local_skills(REPO_ROOT)
-    target_dirs = resolve_target_dirs(args)
+    target_dirs, agent_names = resolve_targets(args)
 
     for target_dir in target_dirs:
         install_local_symlinks(local_skills, target_dir, args.dry_run)
@@ -301,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
 
     method = resolve_git_method(args.method)
     if method == "npx" and not args.target:
-        install_via_npx(third_party, args.dry_run)
+        install_via_npx(third_party, agent_names, args.dry_run)
     else:
         if method == "npx" and args.target:
             print("[info] --target specified; using git clone to install directly into target dirs.")

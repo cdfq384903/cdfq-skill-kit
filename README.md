@@ -45,7 +45,7 @@ cdfq-skill-kit/
 
 ### 第三方參考 Skills（由 `third-party-skills.json` 管理）
 
-本倉庫不直接拷貝或 `submodule` 綁死整個上游倉庫，而是透過 [third-party-skills.json](third-party-skills.json) 記錄來源並由 [setup.sh](scripts/setup.sh)／[setup.bat](scripts/setup.bat) 自動安裝（優先使用 `npx skills`，若環境無 Node.js 則自動 fallback 改以 `git clone --depth 1` 抓入 `.tmp/third-party/` 後複製目標 Skill）：
+本倉庫不直接拷貝或 `submodule` 綁死整個上游倉庫，而是透過 [third-party-skills.json](third-party-skills.json) 記錄來源並由 [setup.sh](scripts/setup.sh)／[setup.bat](scripts/setup.bat) 自動安裝（預設使用 `git clone --depth 1` 抓入 `.tmp/third-party/` 後精準寫入各已偵測的 Agent 目錄；無 `git` 時才退回 `npx skills`，亦可用 `--method npx` 指定）：
 
 | Skill | 類別 | 說明 | 上游來源 |
 |---|---|---|---|
@@ -77,7 +77,7 @@ cdfq-skill-kit/
 ### 前置需求
 - **必備**：`Python 3.10+`、`git`
 - **切分 Spec PDF（選配）**：系統具備 `gs`（Ghostscript）、`poppler-utils`（`pdfseparate` + `pdfunite`）、`qpdf` 或 Python `pypdf` 其中之一（`pypdf` 另可讀取內嵌書籤目錄）
-- **第三方 Skill 安裝**：有 `npx` 時優先使用 `npx skills`，無 `npx` 時自動改用 `git`
+- **第三方 Skill 安裝**：預設使用 `git`（或以 `--method npx` 指定 `npx skills`）
 
 ### 一鍵安裝
 
