@@ -74,7 +74,10 @@ cdfq-skill-kit/
 
 ## Skill 操作速查（裝好後怎麼用）
 
-安裝完成並重開／重載 Agent 工具後，依工具習慣以 **`$skill-name`**（Codex / Antigravity）、**`/skill-name`**（Claude Code / Cursor）或直接在對話中點名觸發。
+安裝完成並開啟新對話（或重開／重載 Agent 工具）後，依工具習慣觸發：
+
+- **Antigravity / Claude Code / Cursor**：使用 **`/skill-name`**（例如 `/analyze-code`），或直接在對話中點名技能名稱與任務（例如「用 `analyze-code` 分析這個專案」）。
+- **Codex**：使用 **`$skill-name`**（下表以 `$skill-name` 示意；在 Antigravity 中輸入 `$` 不會觸發選單，請改用 `/skill-name` 或直接點名）。
 
 ### 本機第一方 Skills（6 個）
 
@@ -111,8 +114,9 @@ cdfq-skill-kit/
 
 ### 一鍵安裝
 
-將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 6 個 Skill 的掛載與第三方 4 個 Skill 安裝（Windows 若無 symlink 權限會自動改用 NTFS Junction）：
+將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 6 個 Skill 與第三方 4 個 Skill 的安裝：
 
+- **連結與複製策略**：一般支援 symlink 的 Agent（Cursor / Claude Code / Codex）會建立 symlink（Windows 無權限時自動改用 NTFS Junction）；**Antigravity**（含偵測到 Antigravity 時共用的 `~/.agents/skills`）因目錄掃描器會略過目錄 symlink／Junction，預設改為**實體複製**（亦可用 `--copy` 強制全部改用實體複製）。
 - **自動偵測 Agent（不加參數時）**：會自動檢查本機是否已存在 `.gemini/antigravity`、`.cursor`、`.claude`、`.codex`、`.agents`，偵測到幾個就一次全部安裝；若皆不存在則預設建立 Antigravity。
 
 ```bash
@@ -125,7 +129,7 @@ scripts\setup.bat
 # 預覽將執行的動作（不寫檔；以下參數同樣適用於 Windows 的 scripts\setup.bat）
 ./scripts/setup.sh --dry-run
 
-# 指定特定 Agent 目錄（或 --all 全裝、--local-only 只掛載本機 Skill、--target <dir> 自訂路徑）
+# 指定特定 Agent 目錄（或 --all 全裝、--local-only 只安裝本機 Skill、--copy 強制實體複製、--target <dir> 自訂路徑）
 ./scripts/setup.sh --antigravity
 ./scripts/setup.sh --codex
 ./scripts/setup.sh --agents
@@ -133,20 +137,21 @@ scripts\setup.bat
 ./scripts/setup.sh --claude
 ./scripts/setup.sh --all
 ./scripts/setup.sh --local-only
+./scripts/setup.sh --copy
 ```
 
-若要手動單獨掛載本倉庫 Skill，亦可使用 symlink：
+若要手動單獨掛載本倉庫 Skill 至支援 symlink 的 Agent（如 Codex / Claude / Cursor），可使用 symlink（注意 Antigravity 會略過 symlink／Junction，建議直接執行 `setup.sh`／`setup.bat` 複製安裝）：
 
 ```bash
-ln -s /path/to/cdfq-skill-kit/analyze-code         ~/.gemini/antigravity/skills/analyze-code
-ln -s /path/to/cdfq-skill-kit/code-style           ~/.gemini/antigravity/skills/code-style
-ln -s /path/to/cdfq-skill-kit/extract-spec         ~/.gemini/antigravity/skills/extract-spec
-ln -s /path/to/cdfq-skill-kit/llm-wiki-maintenance ~/.gemini/antigravity/skills/llm-wiki-maintenance
-ln -s /path/to/cdfq-skill-kit/logging-style        ~/.gemini/antigravity/skills/logging-style
-ln -s /path/to/cdfq-skill-kit/pdf-to-wiki          ~/.gemini/antigravity/skills/pdf-to-wiki
+ln -s /path/to/cdfq-skill-kit/analyze-code         ~/.codex/skills/analyze-code
+ln -s /path/to/cdfq-skill-kit/code-style           ~/.codex/skills/code-style
+ln -s /path/to/cdfq-skill-kit/extract-spec         ~/.codex/skills/extract-spec
+ln -s /path/to/cdfq-skill-kit/llm-wiki-maintenance ~/.codex/skills/llm-wiki-maintenance
+ln -s /path/to/cdfq-skill-kit/logging-style        ~/.codex/skills/logging-style
+ln -s /path/to/cdfq-skill-kit/pdf-to-wiki          ~/.codex/skills/pdf-to-wiki
 ```
 
-更新倉庫內容時只需 `git pull`，透過 symlink／Junction 掛載的本機 Skill 即會自動同步；若第三方 Skill 有上游更新，重新執行 `./scripts/setup.sh` 或 `scripts\setup.bat` 即可。
+更新倉庫內容時只需 `git pull`：透過 symlink／Junction 掛載的目錄會自動同步；**Antigravity 的實體複製目錄**則需再執行一次 `./scripts/setup.sh --local-only`（或 `scripts\setup.bat --local-only`）同步。若第三方 Skill 有上游更新，重新執行 `./scripts/setup.sh` 或 `scripts\setup.bat` 即可。
 
 ## License
 

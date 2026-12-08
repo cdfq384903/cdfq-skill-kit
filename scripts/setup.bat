@@ -4,8 +4,11 @@ set "SCRIPT_DIR=%~dp0"
 
 where py >nul 2>nul
 if %errorlevel%==0 (
-    py -3 "%SCRIPT_DIR%setup.py" %*
-    exit /b %errorlevel%
+    py -3 -c "" >nul 2>nul
+    if not errorlevel 1 (
+        py -3 "%SCRIPT_DIR%setup.py" %*
+        exit /b %errorlevel%
+    )
 )
 
 where python >nul 2>nul

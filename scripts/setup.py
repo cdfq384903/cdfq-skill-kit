@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -54,12 +55,24 @@ def load_third_party_manifest(manifest_path: Path) -> list[dict[str, str]]:
     return skills
 
 
+def is_windows_reparse_point(target_path: Path) -> bool:
+    """Return True if target_path is a Windows junction or reparse point."""
+    if hasattr(target_path, "is_junction") and target_path.is_junction():
+        return True
+    if sys.platform != "win32":
+        return False
+    try:
+        attrs = os.lstat(target_path).st_file_attributes
+    except (OSError, AttributeError):
+        return False
+    return bool(attrs & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
 def remove_existing_target(target_path: Path) -> None:
     """Safely remove an existing symlink, Windows junction, file, or directory."""
-    is_junction = hasattr(target_path, "is_junction") and target_path.is_junction()
     if target_path.is_symlink():
         target_path.unlink()
-    elif is_junction:
+    elif is_windows_reparse_point(target_path):
         os.rmdir(target_path)
     elif target_path.exists():
         if target_path.is_dir():
@@ -71,19 +84,43 @@ def remove_existing_target(target_path: Path) -> None:
             target_path.unlink()
 
 
-def install_local_symlinks(
-    local_skills: list[Path], target_dir: Path, dry_run: bool
+def should_copy_local_skills(
+    target_dir: Path, agent_names: list[str], force_copy: bool, force_symlink: bool
+) -> bool:
+    """Return True when local skills should be copied instead of linked.
+
+    Antigravity skips directory symlinks and Windows junctions when scanning
+    global skill folders, so copy local skills for Antigravity targets unless
+    the caller explicitly requests symlinks.
+    """
+    if force_copy:
+        return True
+    if force_symlink:
+        return False
+    antigravity_dirs = {AGENT_SKILL_DIRS["antigravity"]}
+    if "antigravity" in agent_names:
+        antigravity_dirs.add(AGENT_SKILL_DIRS["agents"])
+    return target_dir in antigravity_dirs
+
+
+def install_local_skills(
+    local_skills: list[Path], target_dir: Path, dry_run: bool, use_copy: bool = False
 ) -> None:
-    """Create or update symlinks (with Windows junction/copy fallback) for first-party skills."""
+    """Install first-party skills via copy or symlink (with Windows junction/copy fallback)."""
     if not dry_run:
         target_dir.mkdir(parents=True, exist_ok=True)
 
     for skill_dir in local_skills:
         link_path = target_dir / skill_dir.name
         if dry_run:
-            print(f"[local-link] {link_path} -> {skill_dir}")
+            action = "local-copy" if use_copy else "local-link"
+            print(f"[{action}] {link_path} -> {skill_dir}")
             continue
         remove_existing_target(link_path)
+        if use_copy:
+            shutil.copytree(skill_dir, link_path, ignore=shutil.ignore_patterns(".git"))
+            print(f"[local-copy] {link_path} <- {skill_dir}")
+            continue
         try:
             link_path.symlink_to(skill_dir, target_is_directory=True)
             print(f"[local-symlink] {link_path} -> {skill_dir}")
@@ -295,7 +332,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--local-only",
         action="store_true",
-        help="Only symlink first-party skills in this repo; skip third-party downloads.",
+        help="Only install first-party skills in this repo; skip third-party downloads.",
+    )
+    link_group = parser.add_mutually_exclusive_group()
+    link_group.add_argument(
+        "--copy",
+        action="store_true",
+        help="Copy first-party skills as real directories for all targets instead of linking.",
+    )
+    link_group.add_argument(
+        "--symlink",
+        action="store_true",
+        help="Force symlink/junction even for Antigravity targets (not recommended).",
     )
     parser.add_argument(
         "--dry-run",
@@ -314,7 +362,8 @@ def main(argv: list[str] | None = None) -> int:
     target_dirs, agent_names = resolve_targets(args)
 
     for target_dir in target_dirs:
-        install_local_symlinks(local_skills, target_dir, args.dry_run)
+        use_copy = should_copy_local_skills(target_dir, agent_names, args.copy, args.symlink)
+        install_local_skills(local_skills, target_dir, args.dry_run, use_copy=use_copy)
 
     if args.local_only:
         return 0
