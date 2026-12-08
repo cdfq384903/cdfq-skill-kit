@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local temporary workspace (e.g. split spec PDFs, intermediate manifests)
+.tmp/

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PDF to Wiki"
+  short_description: "將單一小型 Spec PDF（建議 ≤30 頁）精煉轉換為可查證的 LLM Wiki Markdown"
+  default_prompt: "Use $pdf-to-wiki to convert a single chapter or short spec PDF into a verified Traditional Chinese LLM Wiki Markdown draft."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Extract Spec"
+  short_description: "自動化大型 Spec PDF 目錄規劃、章節切分與 LLM Wiki 萃取流程"
+  default_prompt: "Use $extract-spec to inspect a spec PDF, generate a chunked extraction plan in .tmp/, split chapters, and draft LLM Wiki notes."
