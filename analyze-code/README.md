@@ -1,17 +1,17 @@
 # analyze-code
 
-針對嵌入式與系統級專案（主要支援 C/C++，涵蓋 Python、C#、Java 邊界）進行**唯讀架構分析、關鍵工程觀察與維護導航**，產出含系統目標、Mermaid 架構圖、「要改 XXX 去哪裡」修改對照表與檔案行號證據的分析報告。
+針對嵌入式與系統級專案（主要支援 C/C++，涵蓋 Python、C#、Java 邊界）進行**唯讀架構分析、關鍵工程觀察與維護導航**，產出含系統目標、Mermaid 架構圖、建置與操作方式、輕量 SBOM 元件清冊、「要改 XXX 去哪裡」修改對照表與檔案行號證據的分析報告。
 
 ## 適用與不適用情境
 
-- **適用**：快速看懂新接手或複雜專案的系統目標、架構圖與資料流、掌握關鍵參數與常見異動入口、檢視中斷／ISR 與硬體約束觀察，以及評估低成本模組化改善方向。
+- **適用**：快速看懂新接手或複雜專案的系統目標、架構圖與資料流、建置／燒錄／測試操作方式、外部相依與輕量 SBOM 清冊、掌握關鍵參數與常見異動入口、檢視中斷／ISR 與硬體約束觀察，以及評估低成本模組化改善方向。
 - **不適用**：直接實作改 code 或一般除錯修復。本 Skill 嚴格遵守唯讀界線，預設只在對話中輸出 Markdown 報告，不會修改專案檔案或產生建置產物（僅在使用者明確指定路徑要求存檔時才寫出報告 `.md`）。
 
 ## 目錄與檔案
 
 - [SKILL.md](SKILL.md)：定義唯讀界線、5 步分析流程、Mermaid 相容規範與精簡建議原則。
-- [analysis-checklist.md](references/analysis-checklist.md)：專案定位、修改導航、C/C++ 模組化與效能檢查清單。
-- [report-template.md](references/report-template.md)：6 段式標準輸出報告模板（總覽與目標、Mermaid 架構與流程、核心模組／參數與修改導航、關鍵工程觀察、風險清單、精簡微調與路線圖）。
+- [analysis-checklist.md](references/analysis-checklist.md)：專案定位、建置／SBOM 與修改導航、C/C++ 模組化與效能檢查清單。
+- [report-template.md](references/report-template.md)：6 段式標準輸出報告模板（總覽與目標、Mermaid 架構與流程、建置操作／輕量 SBOM／核心模組／修改導航、關鍵工程觀察、風險清單、精簡微調與路線圖）。
 - [openai.yaml](agents/openai.yaml)：UI 顯示名稱與預設提示詞。
 
 ## 怎麼用
