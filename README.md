@@ -36,7 +36,7 @@ cdfq-skill-kit/
 
 | Skill | 適用情境 | 說明 |
 |---|---|---|
-| [analyze-code](analyze-code/SKILL.md) | 架構健檢、模組化與效能分析 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出附證據的重構建議報告。 |
+| [analyze-code](analyze-code/SKILL.md) | 專案導覽、架構圖與工程健檢 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出專案目標、Mermaid 架構圖、修改導航與關鍵工程觀察報告。 |
 | [code-style](code-style/SKILL.md) | 撰寫、重構、遷移或審查程式碼 | 含跨語言工程原則（[core-principles.md](code-style/references/core-principles.md)、[acronym-rules.md](code-style/references/acronym-rules.md)）及完整 C/C++ 規範（[cpp-coding-style.md](code-style/references/cpp-coding-style.md)、[cpp-hungarian-notation.md](code-style/references/cpp-hungarian-notation.md)）。 |
 | [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 在 IDE Agent 自動完成目錄盤點、寫入 `.tmp/` 切分清單、切出單章 PDF 與整理 LLM Wiki 草稿。 |
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
@@ -83,7 +83,7 @@ cdfq-skill-kit/
 
 | Skill | 一句話指令範例 | 預期結果 / 注意事項 |
 |---|---|---|
-| `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與效能風險` | 僅靜態閱讀，不修改檔案；產出含檔案行號證據的重構建議報告。 |
+| `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與關鍵觀察` | 預設僅在對話輸出報告（指定路徑時才存檔）；含專案目標、Mermaid 架構圖、「要改 XXX 去哪裡」與風險證據。 |
 | `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 自動依語言載入規範（C/C++ 含輕量匈牙利命名），並先查 `LLM_WIKI/` 領域縮寫。 |
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 沿用專案既有 logger，轉成 `[key:value] Message.` 結構並檢查密碼遮罩。 |
 | `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 讀取目錄、寫入 `.tmp/<spec>-plan.txt` 並切出 15～30 頁小 PDF 至 `.tmp/`。 |
