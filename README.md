@@ -9,6 +9,7 @@ cdfq-skill-kit/
 ├── analyze-code/                 # Skill：嵌入式／系統級專案唯讀架構與品質分析
 ├── code-style/                   # Skill：跨語言與 C/C++ 程式碼風格、命名、安全與審查標準
 ├── extract-spec/                 # Skill：自動化大型 Spec PDF 拆章規劃、切分與 Wiki 萃取
+├── learn-concept/                # Skill：高中程度白話教學＋選擇題 3 連勝測驗
 ├── llm-wiki-maintenance/         # Skill：管理專案 LLM_WIKI（init / ingest / query / lint / 驗證）
 ├── logging-style/                # Skill：跨語言結構化 Logging 規範與敏感資訊遮罩
 ├── pdf-to-wiki/                  # Skill：單章／小型 Spec PDF 轉 LLM Wiki Markdown（含過大防呆）
@@ -39,6 +40,7 @@ cdfq-skill-kit/
 | [analyze-code](analyze-code/SKILL.md) | 專案導覽、架構圖與工程健檢 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出專案目標、Mermaid 架構圖、建置操作、輕量 SBOM 清冊、修改導航與關鍵工程觀察報告。 |
 | [code-style](code-style/SKILL.md) | 撰寫、重構、遷移或審查程式碼 | 含跨語言工程原則（[core-principles.md](code-style/references/core-principles.md)、[acronym-rules.md](code-style/references/acronym-rules.md)）及完整 C/C++ 規範（[cpp-coding-style.md](code-style/references/cpp-coding-style.md)、[cpp-hungarian-notation.md](code-style/references/cpp-hungarian-notation.md)）。 |
 | [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 在 IDE Agent 自動完成目錄盤點、寫入 `.tmp/` 切分清單、切出單章 PDF 與整理 LLM Wiki 草稿。 |
+| [learn-concept](learn-concept/SKILL.md) | 學習分析專案時遇到的陌生技術 | 用高中程度白話、實際情境與演進脈絡講解概念，學完後詢問測驗題數並以選擇題連續答對（預設 3 題）才 Pass 的互動測驗驗證理解。 |
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
 | [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 跨語言 `[context] Message.` 結構、6 級 Log Level 語意、One Boundary One Log、Exception context 與密碼遮罩規範。 |
 | [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki | 依 `spec-chapter-extract` 將單一小型 PDF（≤ 30 頁）轉成可查證 Markdown；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
@@ -79,11 +81,12 @@ cdfq-skill-kit/
 - **Antigravity / Claude Code / Cursor**：使用 **`/skill-name`**（例如 `/analyze-code`），或直接在對話中點名技能名稱與任務（例如「用 `analyze-code` 分析這個專案」）。
 - **Codex**：使用 **`$skill-name`**（下表以 `$skill-name` 示意；在 Antigravity 中輸入 `$` 不會觸發選單，請改用 `/skill-name` 或直接點名）。
 
-### 本機第一方 Skills（6 個）
+### 本機第一方 Skills（7 個）
 
 | Skill | 一句話指令範例 | 預期結果 / 注意事項 |
 |---|---|---|
 | `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與關鍵觀察`（或指定特定模組做重構藍圖） | 支援**全專案導覽**與**局部深挖／重構設計**雙模式；預設僅在對話輸出報告（指定路徑時才存檔）。 |
+| `learn-concept` | `用 $learn-concept 教我什麼是 µDMA，並結合這個專案說明` | 高中白話＋情境＋演進＋常用度講解，學完先問想做幾題，接續一題一題單選測驗（**預設連對 3 題才 Pass**），可選存檔筆記。 |
 | `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 自動依語言載入規範（C/C++ 含輕量匈牙利命名），並先查 `LLM_WIKI/` 領域縮寫。 |
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 沿用專案既有 logger，轉成 `[key:value] Message.` 結構並檢查密碼遮罩。 |
 | `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 讀取目錄、寫入 `.tmp/<spec>-plan.txt` 並切出 15～30 頁小 PDF 至 `.tmp/`。 |
@@ -103,7 +106,8 @@ cdfq-skill-kit/
 
 1. **需求還沒想清楚**：`$thinkfirst`（理清 Prompt）→ `$grill-me`（追問敲定設計）
 2. **有新規格書要建知識庫**：`$llm-wiki-maintenance`（`init`）→ `$extract-spec`（切大 PDF）→ `$pdf-to-wiki`（轉 `.md` 進 `LLM_WIKI/raw/`）→ `$llm-wiki-maintenance`（`ingest` + 驗證）
-3. **開始寫程式與審查**：`$karpathy-guidelines` + `$code-style` + `$logging-style` → `$analyze-code`（整體架構健檢）
+3. **接手分析與補齊知識**：`$analyze-code`（整體架構導覽）→ `$learn-concept`（逐一搞懂陌生知識並通過 3 連勝測驗）→ `$analyze-code`（局部深挖）
+4. **開始寫程式與審查**：`$karpathy-guidelines` + `$code-style` + `$logging-style` → `$analyze-code`（整體架構健檢）
 
 ## 換機遷移與使用方式
 
@@ -114,7 +118,7 @@ cdfq-skill-kit/
 
 ### 一鍵安裝
 
-將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 6 個 Skill 與第三方 4 個 Skill 的安裝：
+將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 7 個 Skill 與第三方 4 個 Skill 的安裝：
 
 - **連結與複製策略**：一般支援 symlink 的 Agent（Cursor / Claude Code / Codex）會建立 symlink（Windows 無權限時自動改用 NTFS Junction）；**Antigravity**（含偵測到 Antigravity 時共用的 `~/.agents/skills`）因目錄掃描器會略過目錄 symlink／Junction，預設改為**實體複製**（亦可用 `--copy` 強制全部改用實體複製）。
 - **自動偵測 Agent（不加參數時）**：會自動檢查本機是否已存在 `.gemini/antigravity`、`.cursor`、`.claude`、`.codex`、`.agents`，偵測到幾個就一次全部安裝；若皆不存在則預設建立 Antigravity。
