@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Style"
+  short_description: "跨語言與 C/C++ 程式碼風格、命名、所有權、並發安全與審查標準"
+  default_prompt: "Use $code-style to apply consistent coding, naming, ownership, concurrency, error-handling, and review standards."

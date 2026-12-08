@@ -1,0 +1,4 @@
+interface:
+  display_name: "Logging Style"
+  short_description: "跨語言結構化 Logging 規範：Context 格式、Log Level、Exception 記錄與密碼遮罩"
+  default_prompt: "Use $logging-style to write, migrate, or review structured logs, levels, exception logging, and secret redaction."
