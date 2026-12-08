@@ -40,7 +40,7 @@ cdfq-skill-kit/
 | [analyze-code](analyze-code/SKILL.md) | 專案導覽、架構圖與介面健檢 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出專案目標、Mermaid 架構圖、建置操作、輕量 SBOM、現有介面評估（保留／封裝／重設計）與修改導航報告。 |
 | [code-style](code-style/SKILL.md) | 撰寫、重構、遷移或審查程式碼 | 含跨語言工程原則（[core-principles.md](code-style/references/core-principles.md)、[acronym-rules.md](code-style/references/acronym-rules.md)）及完整 C/C++ 規範（[cpp-coding-style.md](code-style/references/cpp-coding-style.md)、[cpp-hungarian-notation.md](code-style/references/cpp-hungarian-notation.md)）。 |
 | [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 在 IDE Agent 自動完成目錄盤點、寫入 `.tmp/` 切分清單、切出單章 PDF 與整理 LLM Wiki 草稿。 |
-| [learn-concept](learn-concept/SKILL.md) | 學習分析專案時遇到的陌生技術 | 用高中程度白話、實際情境與演進脈絡講解概念，學完後詢問測驗題數並以選擇題連續答對（預設 3 題）才 Pass 的互動測驗驗證理解。 |
+| [learn-concept](learn-concept/SKILL.md) | 學習分析專案時遇到的陌生技術 | 用白話切入並拆解底層機制、取捨、情境與演進，學完先問測驗題數並以單選連勝（預設 3 題）驗證，最後產出含「整體概念＋個人錯題盲點」的筆記字卡。 |
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
 | [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 跨語言 `[context] Message.` 結構、6 級 Log Level 語意、One Boundary One Log、Exception context 與密碼遮罩規範。 |
 | [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki | 依 `spec-chapter-extract` 將單一小型 PDF（≤ 30 頁）轉成可查證 Markdown；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
@@ -86,7 +86,7 @@ cdfq-skill-kit/
 | Skill | 一句話指令範例 | 預期結果 / 注意事項 |
 |---|---|---|
 | `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與關鍵觀察`（或指定特定模組做重構藍圖） | 支援**全專案導覽**與**局部深挖／重構設計**雙模式；預設僅在對話輸出報告（指定路徑時才存檔）。 |
-| `learn-concept` | `用 $learn-concept 教我什麼是 µDMA，並結合這個專案說明` | 高中白話＋情境＋演進＋常用度講解，學完先問想做幾題，接續一題一題單選測驗（**預設連對 3 題才 Pass**），可選存檔筆記。 |
+| `learn-concept` | `用 $learn-concept 教我什麼是 µDMA，並結合這個專案說明` | 白話切入＋底層機制與取捨深度講解，學完先問想做幾題（`3:2:1` 難度）、連對才 Pass，字卡會自動納入你答錯的盲點並可選存檔。 |
 | `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 自動依語言載入規範（C/C++ 含輕量匈牙利命名），並先查 `LLM_WIKI/` 領域縮寫。 |
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 沿用專案既有 logger，轉成 `[key:value] Message.` 結構並檢查密碼遮罩。 |
 | `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 讀取目錄、寫入 `.tmp/<spec>-plan.txt` 並切出 15～30 頁小 PDF 至 `.tmp/`。 |

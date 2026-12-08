@@ -1,4 +1,4 @@
 interface:
   display_name: "Learn Concept"
-  short_description: "白話講解專案陌生技術概念與演進脈絡，學完後依自訂題數連勝測驗確保理解"
-  default_prompt: "Use $learn-concept to explain this concept at a high-school level with real context, history, follow-up innovations, and current usage, then ask how many multiple-choice questions I want and quiz me until I pass consecutively."
+  short_description: "白話切入與底層機制講解、自訂題數連勝測驗，並產出含錯題盲點補強的筆記字卡"
+  default_prompt: "Use $learn-concept to explain this concept clearly at a high-school level with deeper underlying mechanics, engineering tradeoffs, real context, history, follow-up innovations, and current usage, then ask how many multiple-choice questions I want, quiz me until I pass consecutively, and produce a final study card including both the overall concept and my mistake takeaways."
