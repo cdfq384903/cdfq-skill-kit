@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Install first-party skills (via symlink) and third-party skills (npx or git fallback)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+MANIFEST_PATH = REPO_ROOT / "third-party-skills.json"
+
+AGENT_SKILL_DIRS = {
+    "antigravity": Path.home() / ".gemini" / "antigravity" / "skills",
+    "cursor": Path.home() / ".cursor" / "skills",
+    "claude": Path.home() / ".claude" / "skills",
+    "agents": Path.home() / ".agents" / "skills",
+}
+
+
+def discover_local_skills(repo_root: Path) -> list[Path]:
+    """Return sorted root-level directories containing SKILL.md."""
+    skills: list[Path] = []
+    for entry in sorted(repo_root.iterdir()):
+        if entry.name.startswith(".") or not entry.is_dir():
+            continue
+        if (entry / "SKILL.md").is_file():
+            skills.append(entry)
+    return skills
+
+
+def load_third_party_manifest(manifest_path: Path) -> list[dict[str, str]]:
+    """Load third-party skill definitions from JSON manifest."""
+    if not manifest_path.is_file():
+        return []
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    skills = data.get("skills", [])
+    if not isinstance(skills, list):
+        raise ValueError(f"Invalid 'skills' list in {manifest_path}")
+    return skills
+
+
+def remove_existing_target(target_path: Path) -> None:
+    """Safely remove an existing symlink, Windows junction, file, or directory."""
+    is_junction = hasattr(target_path, "is_junction") and target_path.is_junction()
+    if target_path.is_symlink():
+        target_path.unlink()
+    elif is_junction:
+        os.rmdir(target_path)
+    elif target_path.exists():
+        if target_path.is_dir():
+            try:
+                os.rmdir(target_path)
+            except OSError:
+                shutil.rmtree(target_path)
+        else:
+            target_path.unlink()
+
+
+def install_local_symlinks(
+    local_skills: list[Path], target_dir: Path, dry_run: bool
+) -> None:
+    """Create or update symlinks (with Windows junction/copy fallback) for first-party skills."""
+    if not dry_run:
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+    for skill_dir in local_skills:
+        link_path = target_dir / skill_dir.name
+        print(f"[local-symlink] {link_path} -> {skill_dir}")
+        if dry_run:
+            continue
+        remove_existing_target(link_path)
+        try:
+            link_path.symlink_to(skill_dir, target_is_directory=True)
+        except OSError:
+            if sys.platform != "win32":
+                raise
+            junction_res = subprocess.run(
+                ["cmd", "/c", "mklink", "/J", str(link_path), str(skill_dir)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if junction_res.returncode == 0:
+                print(f"[local-junction] {link_path} -> {skill_dir}")
+            else:
+                shutil.copytree(skill_dir, link_path, ignore=shutil.ignore_patterns(".git"))
+                print(f"[local-copy] {link_path} <- {skill_dir}")
+
+
+def resolve_git_method(preferred: str) -> str:
+    """Choose between npx and git fallback."""
+    if preferred == "npx":
+        if not shutil.which("npx"):
+            raise RuntimeError("--method npx requested, but 'npx' is not installed.")
+        return "npx"
+    if preferred == "git":
+        if not shutil.which("git"):
+            raise RuntimeError("--method git requested, but 'git' is not installed.")
+        return "git"
+
+    if shutil.which("npx"):
+        return "npx"
+    if shutil.which("git"):
+        return "git"
+    raise RuntimeError("Neither 'npx' nor 'git' is installed.")
+
+
+def install_via_npx(entries: list[dict[str, str]], dry_run: bool) -> None:
+    """Install third-party skills globally via Vercel skills CLI."""
+    npx_bin = shutil.which("npx") or "npx"
+    by_repo: dict[str, list[str]] = {}
+    for entry in entries:
+        by_repo.setdefault(entry["repo"], []).append(entry["name"])
+
+    for repo, names in by_repo.items():
+        cmd = [npx_bin, "--yes", "skills", "add", repo]
+        for name in names:
+            cmd.extend(["--skill", name])
+        cmd.extend(["--global", "-y"])
+        print(f"[npx] {' '.join(cmd)}")
+        if dry_run:
+            continue
+        result = subprocess.run(cmd, check=False)
+        if result.returncode != 0:
+            raise RuntimeError(f"npx skills add failed for {repo} (exit {result.returncode})")
+
+
+def find_skill_subdir(repo_dir: Path, entry: dict[str, str]) -> Path:
+    """Locate the directory containing SKILL.md inside a cloned repository."""
+    subpath = entry.get("subpath", ".").strip() or "."
+    candidate = (repo_dir / subpath).resolve()
+    if (candidate / "SKILL.md").is_file():
+        return candidate
+
+    skill_name = entry["name"]
+    matches = [
+        path.parent
+        for path in sorted(repo_dir.rglob("SKILL.md"))
+        if path.parent.name == skill_name
+    ]
+    if matches:
+        return matches[0]
+    raise FileNotFoundError(
+        f"Cannot locate SKILL.md for '{skill_name}' inside {repo_dir} (checked '{subpath}')."
+    )
+
+
+def install_via_git(
+    entries: list[dict[str, str]],
+    target_dir: Path,
+    cache_root: Path,
+    dry_run: bool,
+) -> None:
+    """Shallow-clone third-party repos into .tmp/ and copy skill directories to target_dir."""
+    if not dry_run:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        cache_root.mkdir(parents=True, exist_ok=True)
+
+    cloned_repos: dict[str, Path] = {}
+    for entry in entries:
+        url = entry["url"]
+        if url in cloned_repos:
+            continue
+        repo_slug = entry["repo"].replace("/", "__")
+        repo_dir = cache_root / repo_slug
+        cloned_repos[url] = repo_dir
+
+        if dry_run:
+            action = "git pull" if (repo_dir / ".git").is_dir() else "git clone --depth 1"
+            print(f"[git] {action} {url} -> {repo_dir}")
+            continue
+
+        if (repo_dir / ".git").is_dir():
+            print(f"[git] updating {repo_dir}")
+            res = subprocess.run(["git", "-C", str(repo_dir), "pull", "--ff-only"], check=False)
+        else:
+            if repo_dir.exists():
+                shutil.rmtree(repo_dir)
+            print(f"[git] cloning {url} -> {repo_dir}")
+            res = subprocess.run(
+                ["git", "clone", "--depth", "1", url, str(repo_dir)],
+                check=False,
+            )
+        if res.returncode != 0:
+            raise RuntimeError(f"git failed for {url} (exit {res.returncode})")
+
+    for entry in entries:
+        name = entry["name"]
+        dst_dir = target_dir / name
+        if dry_run:
+            print(f"[3rd-party] install '{name}' ({entry.get('subpath', '.')}) -> {dst_dir}")
+            continue
+
+        repo_dir = cloned_repos[entry["url"]]
+        src_dir = find_skill_subdir(repo_dir, entry)
+        remove_existing_target(dst_dir)
+        shutil.copytree(src_dir, dst_dir, ignore=shutil.ignore_patterns(".git"))
+        print(f"[3rd-party] {dst_dir} <- {src_dir}")
+
+
+def resolve_target_dirs(args: argparse.Namespace) -> list[Path]:
+    """Resolve target skill directories from CLI flags."""
+    if args.target:
+        return [Path(p).expanduser().resolve() for p in args.target]
+    selected: list[Path] = []
+    for agent_name, agent_path in AGENT_SKILL_DIRS.items():
+        if getattr(args, agent_name):
+            selected.append(agent_path)
+    return selected or [AGENT_SKILL_DIRS["antigravity"]]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build CLI parser."""
+    parser = argparse.ArgumentParser(
+        description="Install cdfq-skill-kit first-party and third-party skills."
+    )
+    parser.add_argument(
+        "--target",
+        action="append",
+        help="Custom target skills directory (can be passed multiple times).",
+    )
+    parser.add_argument("--antigravity", action="store_true", help="Install to ~/.gemini/antigravity/skills (default).")
+    parser.add_argument("--cursor", action="store_true", help="Install to ~/.cursor/skills.")
+    parser.add_argument("--claude", action="store_true", help="Install to ~/.claude/skills.")
+    parser.add_argument("--agents", action="store_true", help="Install to ~/.agents/skills.")
+    parser.add_argument(
+        "--method",
+        choices=["auto", "npx", "git"],
+        default="auto",
+        help="Method for third-party skills (default: auto; prefers npx, falls back to git).",
+    )
+    parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Only symlink first-party skills in this repo; skip third-party downloads.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print planned actions without writing files or cloning.",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    local_skills = discover_local_skills(REPO_ROOT)
+    target_dirs = resolve_target_dirs(args)
+
+    for target_dir in target_dirs:
+        install_local_symlinks(local_skills, target_dir, args.dry_run)
+
+    if args.local_only:
+        return 0
+
+    third_party = load_third_party_manifest(MANIFEST_PATH)
+    if not third_party:
+        return 0
+
+    method = resolve_git_method(args.method)
+    if method == "npx" and not args.target:
+        install_via_npx(third_party, args.dry_run)
+    else:
+        if method == "npx" and args.target:
+            print("[info] --target specified; using git clone to install directly into target dirs.")
+        cache_root = REPO_ROOT / ".tmp" / "third-party"
+        for target_dir in target_dirs:
+            install_via_git(third_party, target_dir, cache_root, args.dry_run)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (RuntimeError, ValueError, FileNotFoundError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(1)

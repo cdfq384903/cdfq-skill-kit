@@ -1,0 +1,36 @@
+{
+  "skills": [
+    {
+      "name": "grill-me",
+      "repo": "mattpocock/skills",
+      "url": "https://github.com/mattpocock/skills.git",
+      "subpath": "skills/productivity/grill-me",
+      "category": "Requirement Analysis",
+      "description": "透過反覆提問釐清需求與設計"
+    },
+    {
+      "name": "grilling",
+      "repo": "mattpocock/skills",
+      "url": "https://github.com/mattpocock/skills.git",
+      "subpath": "skills/productivity/grilling",
+      "category": "Design Review",
+      "description": "提供深度提問與設計審查的底層方法"
+    },
+    {
+      "name": "karpathy-guidelines",
+      "repo": "forrestchang/andrej-karpathy-skills",
+      "url": "https://github.com/forrestchang/andrej-karpathy-skills.git",
+      "subpath": "skills/karpathy-guidelines",
+      "category": "Implementation",
+      "description": "約束 AI 寫程式的行為，避免過度設計及不必要的修改"
+    },
+    {
+      "name": "thinkfirst",
+      "repo": "garychen-ai/thinkfirst",
+      "url": "https://github.com/garychen-ai/thinkfirst.git",
+      "subpath": ".",
+      "category": "Prompt Engineering",
+      "description": "將模糊的想法轉換成明確且結構化的 Prompt"
+    }
+  ]
+}
