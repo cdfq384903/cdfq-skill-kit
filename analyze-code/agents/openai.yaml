@@ -1,0 +1,4 @@
+interface:
+  display_name: "Analyze Code"
+  short_description: "唯讀分析嵌入式專案架構、模組化、效能與程式碼品質風險"
+  default_prompt: "Use $analyze-code to inspect this project and produce a read-only architecture and code-quality report."
