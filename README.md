@@ -13,8 +13,9 @@ cdfq-skill-kit/
 ├── logging-style/                # Skill：跨語言結構化 Logging 規範與敏感資訊遮罩
 ├── pdf-to-wiki/                  # Skill：單章／小型 Spec PDF 轉 LLM Wiki Markdown（含過大防呆）
 ├── scripts/
-│   ├── setup.sh                  # Linux/macOS 一鍵安裝本機與第三方 Skills
-│   └── setup.bat                 # Windows 一鍵安裝本機與第三方 Skills
+│   ├── setup.sh                  # Linux/macOS 一鍵安裝入口
+│   ├── setup.bat                 # Windows 一鍵安裝入口
+│   └── setup.py                  # 跨平台安裝主程式（symlink / Windows Junction + 第三方下載）
 ├── third-party-skills.json       # 第三方公開 Skills 清單（grill-me / grilling / karpathy-guidelines / thinkfirst）
 └── llm-wiki/                     # 領域知識庫、規格萃取 Prompt 與切分工具
     ├── prompts/
@@ -44,7 +45,7 @@ cdfq-skill-kit/
 
 ### 第三方參考 Skills（由 `third-party-skills.json` 管理）
 
-本倉庫不直接拷貝或 `submodule` 綁死整個上游倉庫，而是透過 [third-party-skills.json](third-party-skills.json) 記錄來源並由 [setup.sh](scripts/setup.sh) 自動安裝（優先使用 `npx skills`，若環境無 Node.js 則自動 fallback 改以 `git clone --depth 1` 抓入 `.tmp/third-party/` 後複製目標 Skill）：
+本倉庫不直接拷貝或 `submodule` 綁死整個上游倉庫，而是透過 [third-party-skills.json](third-party-skills.json) 記錄來源並由 [setup.sh](scripts/setup.sh)／[setup.bat](scripts/setup.bat) 自動安裝（優先使用 `npx skills`，若環境無 Node.js 則自動 fallback 改以 `git clone --depth 1` 抓入 `.tmp/third-party/` 後複製目標 Skill）：
 
 | Skill | 類別 | 說明 | 上游來源 |
 |---|---|---|---|
@@ -53,36 +54,54 @@ cdfq-skill-kit/
 | `karpathy-guidelines` | Implementation | 約束 AI 寫程式的行為，避免過度設計及不必要的修改 | `forrestchang/andrej-karpathy-skills` |
 | `thinkfirst` | Prompt Engineering | 將模糊的想法轉換成明確且結構化的 Prompt | `garychen-ai/thinkfirst` |
 
-### LLM Wiki
+### LLM Wiki 與 Spec 知識庫工作流
 
-- **大型 Spec 三階段萃取流程**（避免整份文件一次丟進 NotebookLM / AI 導致 RAG 遺漏或過度壓縮）：
+- **IDE Agent 端到端流程**（推薦用於大型技術規格建庫）：
+  1. **建庫**：在目標專案使用 `$llm-wiki-maintenance` 初始化 `LLM_WIKI/`（含 `raw/`、`sources/`、`topics/`、`index.md`、`log.md`）。
+  2. **切章**：使用 `$extract-spec` 盤點大份 Spec PDF 目錄、產出 `.tmp/<spec>-plan.txt` 並切出 15～30 頁單章小 PDF。
+  3. **轉檔進原料**：使用 `$pdf-to-wiki`（單檔或批次模式）將小 PDF 轉為帶頁碼與待確認標記的 Markdown 寫入 `LLM_WIKI/raw/`。
+  4. **匯入與驗證**：請 `$llm-wiki-maintenance` 執行 `ingest`，自動計算 `raw/` SHA-256、產出 `sources/`、整合 `topics/`、更新 `index.md` 與 `log.md`，並以 [wiki_verify.py](llm-wiki-maintenance/scripts/wiki_verify.py) 實測相對連結、章節錨點與雜湊完整性。
+- **NotebookLM / 網頁版 AI 三階段 Prompt 流程**（不經過本地 Agent 時使用）：
   1. **拆解規劃**：用 [spec-index-plan.md](llm-wiki/prompts/spec-index-plan.md) 先盤點目錄、頁碼偏移與拆章清單（每單元約 15～30 頁）。
-  2. **切分 PDF（選配）**：用 [split_spec_pdf.py](llm-wiki/tools/split_spec_pdf.py) 依規劃清單把大 PDF 切成小章節檔（NotebookLM 上傳後每次只勾選單章來源，圖表密集頁建議改以視覺模型直讀）：
+  2. **切分 PDF（選配）**：用 [split_spec_pdf.py](llm-wiki/tools/split_spec_pdf.py) 依規劃清單把大 PDF 切成小章節檔（預設輸出至 `.tmp/<pdf-name>/`；NotebookLM 上傳後每次只勾選單章來源，圖表密集頁建議改以視覺模型直讀）：
      ```bash
      python3 llm-wiki/tools/split_spec_pdf.py inspect spec.pdf --toc-pages 15
-     python3 llm-wiki/tools/split_spec_pdf.py split spec.pdf --manifest plan.txt
+     python3 llm-wiki/tools/split_spec_pdf.py split spec.pdf --manifest .tmp/plan.txt
      ```
   3. **逐章萃取與彙整**：逐單元套用 [spec-chapter-extract.md](llm-wiki/prompts/spec-chapter-extract.md) 產出人工審閱草稿；完成多章後再以 [spec-wiki-index.md](llm-wiki/prompts/spec-wiki-index.md) 彙整成領域總覽索引。
-- **Domains**：依產業或協定領域分類存放縮寫詞彙表與系統邊界筆記（例如 [ev-charging](llm-wiki/domains/ev-charging/acronyms.md)）。
-- **開發連動原則**：使用 `code-style` 或 `logging-style` 進行開發時，應先查詢 `llm-wiki/domains/` 內對應領域定義；若該領域尚無記錄，先建立標註「初版／待人工確認」的初版文件再撰寫程式。
+- **Domains**：`llm-wiki/domains/` 依產業或協定領域存放共用領域縮寫詞彙表與系統邊界筆記（例如 [ev-charging](llm-wiki/domains/ev-charging/acronyms.md)）。
+- **開發連動原則**：使用 `code-style` 或 `logging-style` 進行開發時，應先查詢專案內 `LLM_WIKI/` 與 `llm-wiki/domains/` 內對應領域定義；若該領域尚無記錄，先建立標註「初版／待人工確認」的初版文件再撰寫程式。
 
 ## 換機遷移與使用方式
 
-將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 6 個 Skill 的掛載與第三方 4 個 Skill 安裝：
+### 前置需求
+- **必備**：`Python 3.10+`、`git`
+- **切分 Spec PDF（選配）**：系統具備 `gs`（Ghostscript）、`poppler-utils`（`pdfseparate` + `pdfunite`）、`qpdf` 或 Python `pypdf` 其中之一（`pypdf` 另可讀取內嵌書籤目錄）
+- **第三方 Skill 安裝**：有 `npx` 時優先使用 `npx skills`，無 `npx` 時自動改用 `git`
+
+### 一鍵安裝
+
+將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 6 個 Skill 的掛載與第三方 4 個 Skill 安裝（Windows 若無 symlink 權限會自動改用 NTFS Junction）：
+
+- **自動偵測 Agent（不加參數時）**：會自動檢查本機是否已存在 `.gemini/antigravity`、`.cursor`、`.claude`、`.codex`、`.agents`，偵測到幾個就一次全部安裝；若皆不存在則預設建立 Antigravity。
 
 ```bash
-# Linux / macOS（預設安裝到 ~/.gemini/antigravity/skills）
+# Linux / macOS（自動偵測已安裝的 Agent）
 ./scripts/setup.sh
 
-# Windows (CMD / PowerShell)
+# Windows (CMD / PowerShell)（自動偵測已安裝的 Agent）
 scripts\setup.bat
 
-# 預覽將執行的動作（不寫檔）
+# 預覽將執行的動作（不寫檔；以下參數同樣適用於 Windows 的 scripts\setup.bat）
 ./scripts/setup.sh --dry-run
 
-# 指定其他 Agent 目錄或只掛載本機 Skill（不連網）
+# 指定特定 Agent 目錄（或 --all 全裝、--local-only 只掛載本機 Skill、--target <dir> 自訂路徑）
+./scripts/setup.sh --antigravity
+./scripts/setup.sh --codex
+./scripts/setup.sh --agents
 ./scripts/setup.sh --cursor
 ./scripts/setup.sh --claude
+./scripts/setup.sh --all
 ./scripts/setup.sh --local-only
 ```
 
@@ -97,7 +116,7 @@ ln -s /path/to/cdfq-skill-kit/logging-style        ~/.gemini/antigravity/skills/
 ln -s /path/to/cdfq-skill-kit/pdf-to-wiki          ~/.gemini/antigravity/skills/pdf-to-wiki
 ```
 
-更新倉庫內容時只需 `git pull`，透過 symlink 掛載的本機 Skill 即會自動同步；若第三方 Skill 有上游更新，重新執行 `./scripts/setup.sh` 即可。
+更新倉庫內容時只需 `git pull`，透過 symlink／Junction 掛載的本機 Skill 即會自動同步；若第三方 Skill 有上游更新，重新執行 `./scripts/setup.sh` 或 `scripts\setup.bat` 即可。
 
 ## License
 

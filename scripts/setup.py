@@ -19,6 +19,7 @@ AGENT_SKILL_DIRS = {
     "antigravity": Path.home() / ".gemini" / "antigravity" / "skills",
     "cursor": Path.home() / ".cursor" / "skills",
     "claude": Path.home() / ".claude" / "skills",
+    "codex": Path.home() / ".codex" / "skills",
     "agents": Path.home() / ".agents" / "skills",
 }
 
@@ -151,17 +152,16 @@ def find_skill_subdir(repo_dir: Path, entry: dict[str, str]) -> Path:
     )
 
 
-def install_via_git(
+def sync_third_party_repos(
     entries: list[dict[str, str]],
-    target_dir: Path,
     cache_root: Path,
     dry_run: bool,
-) -> None:
-    """Shallow-clone third-party repos into .tmp/ and copy skill directories to target_dir."""
+) -> dict[str, Path]:
+    """Shallow-clone or update each unique third-party repository once into cache_root."""
     if not dry_run:
-        target_dir.mkdir(parents=True, exist_ok=True)
         cache_root.mkdir(parents=True, exist_ok=True)
 
+    git_bin = shutil.which("git") or "git"
     cloned_repos: dict[str, Path] = {}
     for entry in entries:
         url = entry["url"]
@@ -178,17 +178,29 @@ def install_via_git(
 
         if (repo_dir / ".git").is_dir():
             print(f"[git] updating {repo_dir}")
-            res = subprocess.run(["git", "-C", str(repo_dir), "pull", "--ff-only"], check=False)
+            res = subprocess.run([git_bin, "-C", str(repo_dir), "pull", "--ff-only"], check=False)
         else:
             if repo_dir.exists():
                 shutil.rmtree(repo_dir)
             print(f"[git] cloning {url} -> {repo_dir}")
             res = subprocess.run(
-                ["git", "clone", "--depth", "1", url, str(repo_dir)],
+                [git_bin, "clone", "--depth", "1", url, str(repo_dir)],
                 check=False,
             )
         if res.returncode != 0:
             raise RuntimeError(f"git failed for {url} (exit {res.returncode})")
+    return cloned_repos
+
+
+def copy_third_party_to_target(
+    entries: list[dict[str, str]],
+    cloned_repos: dict[str, Path],
+    target_dir: Path,
+    dry_run: bool,
+) -> None:
+    """Copy each third-party skill subdirectory from cached clones into target_dir."""
+    if not dry_run:
+        target_dir.mkdir(parents=True, exist_ok=True)
 
     for entry in entries:
         name = entry["name"]
@@ -204,15 +216,34 @@ def install_via_git(
         print(f"[3rd-party] {dst_dir} <- {src_dir}")
 
 
+def detect_installed_agent_dirs() -> list[Path]:
+    """Auto-detect existing agent config directories on the current machine."""
+    detected: list[tuple[str, Path]] = []
+    for agent_name, skills_dir in AGENT_SKILL_DIRS.items():
+        if skills_dir.parent.is_dir():
+            detected.append((agent_name, skills_dir))
+
+    if detected:
+        names = ", ".join(name for name, _ in detected)
+        print(f"[auto-detect] found installed agents: {names}")
+        return [skills_dir for _, skills_dir in detected]
+
+    print("[auto-detect] no existing agent folders found; defaulting to antigravity")
+    return [AGENT_SKILL_DIRS["antigravity"]]
+
+
 def resolve_target_dirs(args: argparse.Namespace) -> list[Path]:
-    """Resolve target skill directories from CLI flags."""
+    """Resolve target skill directories from CLI flags or auto-detection."""
     if args.target:
         return [Path(p).expanduser().resolve() for p in args.target]
+    if args.all:
+        return list(AGENT_SKILL_DIRS.values())
+
     selected: list[Path] = []
     for agent_name, agent_path in AGENT_SKILL_DIRS.items():
         if getattr(args, agent_name):
             selected.append(agent_path)
-    return selected or [AGENT_SKILL_DIRS["antigravity"]]
+    return selected or detect_installed_agent_dirs()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -225,10 +256,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         help="Custom target skills directory (can be passed multiple times).",
     )
-    parser.add_argument("--antigravity", action="store_true", help="Install to ~/.gemini/antigravity/skills (default).")
+    parser.add_argument("--antigravity", action="store_true", help="Install to ~/.gemini/antigravity/skills.")
     parser.add_argument("--cursor", action="store_true", help="Install to ~/.cursor/skills.")
     parser.add_argument("--claude", action="store_true", help="Install to ~/.claude/skills.")
-    parser.add_argument("--agents", action="store_true", help="Install to ~/.agents/skills.")
+    parser.add_argument("--codex", action="store_true", help="Install to ~/.codex/skills.")
+    parser.add_argument("--agents", action="store_true", help="Install to ~/.agents/skills (Codex / shared).")
+    parser.add_argument("--all", action="store_true", help="Install to all supported agent directories.")
     parser.add_argument(
         "--method",
         choices=["auto", "npx", "git"],
@@ -273,8 +306,9 @@ def main(argv: list[str] | None = None) -> int:
         if method == "npx" and args.target:
             print("[info] --target specified; using git clone to install directly into target dirs.")
         cache_root = REPO_ROOT / ".tmp" / "third-party"
+        cloned_repos = sync_third_party_repos(third_party, cache_root, args.dry_run)
         for target_dir in target_dirs:
-            install_via_git(third_party, target_dir, cache_root, args.dry_run)
+            copy_third_party_to_target(third_party, cloned_repos, target_dir, args.dry_run)
     return 0
 
 
