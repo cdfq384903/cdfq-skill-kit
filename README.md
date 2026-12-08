@@ -72,6 +72,36 @@ cdfq-skill-kit/
 - **Domains**：`llm-wiki/domains/` 依產業或協定領域存放共用領域縮寫詞彙表與系統邊界筆記（例如 [ev-charging](llm-wiki/domains/ev-charging/acronyms.md)）。
 - **開發連動原則**：使用 `code-style` 或 `logging-style` 進行開發時，應先查詢專案內 `LLM_WIKI/` 與 `llm-wiki/domains/` 內對應領域定義；若該領域尚無記錄，先建立標註「初版／待人工確認」的初版文件再撰寫程式。
 
+## Skill 操作速查（裝好後怎麼用）
+
+安裝完成並重開／重載 Agent 工具後，依工具習慣以 **`$skill-name`**（Codex / Antigravity）、**`/skill-name`**（Claude Code / Cursor）或直接在對話中點名觸發。
+
+### 本機第一方 Skills（6 個）
+
+| Skill | 一句話指令範例 | 預期結果 / 注意事項 |
+|---|---|---|
+| `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與效能風險` | 僅靜態閱讀，不修改檔案；產出含檔案行號證據的重構建議報告。 |
+| `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 自動依語言載入規範（C/C++ 含輕量匈牙利命名），並先查 `LLM_WIKI/` 領域縮寫。 |
+| `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 沿用專案既有 logger，轉成 `[key:value] Message.` 結構並檢查密碼遮罩。 |
+| `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 讀取目錄、寫入 `.tmp/<spec>-plan.txt` 並切出 15～30 頁小 PDF 至 `.tmp/`。 |
+| `pdf-to-wiki` | `用 $pdf-to-wiki 把 .tmp/spec/04-state.pdf 轉存進 LLM_WIKI/raw/` | 單檔 > 30 頁會停下來警告建議先用 `extract-spec`；支援指定資料夾批次轉檔。 |
+| `llm-wiki-maintenance` | `用 $llm-wiki-maintenance 初始化 LLM_WIKI/` 或 `LLM_WIKI 的 raw 有新資料，請執行 ingest` | 支援 `init` / `ingest` / `query` / `lint`，並跑 `wiki_verify.py` 實測連結與 SHA-256。 |
+
+### 第三方參考 Skills（4 個）
+
+| Skill | 一句話指令範例 | 適用時機 |
+|---|---|---|
+| `thinkfirst` | `用 $thinkfirst 幫我把這段模糊想法整理成明確 Prompt：<貼上隨筆>` | 想法還沒成形、怕直接下指令做歪時，先從 7 個維度對齊需求。 |
+| `grill-me` | `用 $grill-me 針對這個系統設計追問我` | 寫程式前透過逐輪提問壓測需求、挖出隱藏假設與邊界條件。 |
+| `grilling` | `用 $grilling 依設計決策樹審查目前架構` | 較底層的互動審查引擎（`grill-me` 會自動調用它，也可單獨觸發做設計 Review）。 |
+| `karpathy-guidelines` | `實作時遵守 $karpathy-guidelines` | 約束 AI 只做最小必要修改（Surgical Changes）、避免過度抽象與自己假設。 |
+
+### 推薦日常搭配節奏
+
+1. **需求還沒想清楚**：`$thinkfirst`（理清 Prompt）→ `$grill-me`（追問敲定設計）
+2. **有新規格書要建知識庫**：`$llm-wiki-maintenance`（`init`）→ `$extract-spec`（切大 PDF）→ `$pdf-to-wiki`（轉 `.md` 進 `LLM_WIKI/raw/`）→ `$llm-wiki-maintenance`（`ingest` + 驗證）
+3. **開始寫程式與審查**：`$karpathy-guidelines` + `$code-style` + `$logging-style` → `$analyze-code`（整體架構健檢）
+
 ## 換機遷移與使用方式
 
 ### 前置需求
