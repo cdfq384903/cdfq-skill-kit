@@ -37,7 +37,7 @@ cdfq-skill-kit/
 
 | Skill | 適用情境 | 說明 |
 |---|---|---|
-| [analyze-code](analyze-code/SKILL.md) | 專案導覽、架構圖與工程健檢 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出專案目標、Mermaid 架構圖、建置操作、輕量 SBOM 清冊、修改導航與關鍵工程觀察報告。 |
+| [analyze-code](analyze-code/SKILL.md) | 專案導覽、架構圖與介面健檢 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出專案目標、Mermaid 架構圖、建置操作、輕量 SBOM、現有介面評估（保留／封裝／重設計）與修改導航報告。 |
 | [code-style](code-style/SKILL.md) | 撰寫、重構、遷移或審查程式碼 | 含跨語言工程原則（[core-principles.md](code-style/references/core-principles.md)、[acronym-rules.md](code-style/references/acronym-rules.md)）及完整 C/C++ 規範（[cpp-coding-style.md](code-style/references/cpp-coding-style.md)、[cpp-hungarian-notation.md](code-style/references/cpp-hungarian-notation.md)）。 |
 | [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 在 IDE Agent 自動完成目錄盤點、寫入 `.tmp/` 切分清單、切出單章 PDF 與整理 LLM Wiki 草稿。 |
 | [learn-concept](learn-concept/SKILL.md) | 學習分析專案時遇到的陌生技術 | 用高中程度白話、實際情境與演進脈絡講解概念，學完後詢問測驗題數並以選擇題連續答對（預設 3 題）才 Pass 的互動測驗驗證理解。 |
