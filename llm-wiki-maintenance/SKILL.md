@@ -37,7 +37,10 @@ python3 <skill-dir>/scripts/wiki_verify.py init LLM_WIKI
    ```bash
    python3 <skill-dir>/scripts/wiki_verify.py scan <kb-dir>
    ```
-   - 若 `raw/` 內出現未切分的**大型 PDF（> 30 頁，標示 `[LARGE_PDF]`）**，不可直接硬抽；應先告知使用者並建議改用 **`$extract-spec` + `$pdf-to-wiki`** 先行拆章轉換成 `.md` 後再進行 `ingest`（若使用者明確只要直接摘要且範圍可控再依指示處理）。
+   - 若 `raw/` 內出現未切分的**大型 PDF（> 30 頁，標示 `[LARGE_PDF]`）**，不可直接硬抽；應先說明風險並在回覆文字中明確列出選項供選擇（不留空白提問）：
+     - **選項 A（推薦）**：先使用 **`$extract-spec` + `$pdf-to-wiki`** 拆章並轉為 `.md` 放入 `raw/` 後再 `ingest`。
+     - **選項 B**：本輪先略過該大型 PDF，只 `ingest` 其餘正常的 `NEW`/`MODIFIED` 來源。
+     - **選項 C**：依使用者明確指定的小頁碼範圍直接摘要（須標明為摘要且非完整規格）。
    - 只針對狀態為 `NEW` 或 `MODIFIED`（SHA-256 變更）的來源執行匯入（或使用者點名的特定來源）。
 2. **讀取原料並校核原文**：
    - 完整閱讀目標 `raw/` 來源內容，保留關鍵結論、數值、單位、條件、圖表編號與頁碼出處。

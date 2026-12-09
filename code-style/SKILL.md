@@ -17,8 +17,11 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 1. 若使用者本次對話已明確指定 `standard` 或 `baremetal-lite`，直接採用。
 2. 否則檢查目標專案根目錄的 `AGENTS.md`（或 `GEMINI.md`）是否已設定 `code-style: standard` 或 `code-style: baremetal-lite`；若有則自動套用。
 3. **若兩者皆未設定**：
-   - **開發／修改／重構任務**：**先停下來詢問開發者**本專案要使用 `standard`（詳細版）還是 `baremetal-lite`（精簡版），並於確認後詢問是否協助將設定寫入專案根目錄 `AGENTS.md`（或 `GEMINI.md`）的 `## Style Profile` 區塊，供後續所有對話自動沿用。
-   - **唯讀 Code Review 任務**：不可擅自寫入檔案；應先詢問或於審查開頭明確標註暫時依專案特性假設的 Profile。
+   - **開發／修改／重構任務**：**先停下來詢問開發者**，並在回覆文字中明確列出選項（不依賴可能未顯示的互動選單而留白）：
+     - **選項 A｜`standard`（詳細版）**：適用桌機／伺服器／OS 應用（完整 C++20/C99、RAII 與容器規範）。
+     - **選項 B｜`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限的 Bare-Metal MCU 韌體（純 C99、零 `malloc`、小 stack 與 ISR 安全邊界）。
+     - 確認後一併詢問是否協助寫入專案根目錄 `AGENTS.md`（或 `GEMINI.md`）的 `## Style Profile` 區塊，供後續對話自動沿用。
+   - **唯讀 Code Review 任務**：不可擅自寫入檔案；應先詢問（同樣列出上述兩個選項）或於審查開頭明確標註暫時依專案特性假設的 Profile。
 
 ## 規則優先順序
 

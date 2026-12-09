@@ -330,6 +330,42 @@ def print_pypdf_outline(pdf_path: Path, max_depth: int) -> None:
     walk(outline, 1)
 
 
+def check_gitignore_for_tmp(base_dir: Path) -> None:
+    """Warn if a repository .gitignore exists and does not ignore .tmp/."""
+    if base_dir.name != ".tmp":
+        return
+    gitignore_path = Path(".gitignore")
+    if not gitignore_path.is_file():
+        return
+    content = gitignore_path.read_text(encoding="utf-8", errors="replace")
+    entries = {line.strip().rstrip("/") for line in content.splitlines() if line.strip()}
+    if ".tmp" not in entries and "/.tmp" not in entries:
+        print(
+            "[warn] .gitignore does not mention '.tmp/'; avoid committing split PDFs.",
+            file=sys.stderr,
+        )
+
+
+def handle_init(args: argparse.Namespace) -> int:
+    """Initialize .tmp/<pdf-slug>/ workspace folder for a spec PDF."""
+    pdf_path = Path(args.pdf)
+    pdf_slug = sanitize_slug(pdf_path.stem)
+    base_dir = Path(args.base_dir)
+    workspace_dir = base_dir / pdf_slug
+    manifest_path = workspace_dir / "plan.txt"
+
+    if args.dry_run:
+        print(f"[init-dry-run] workspace={workspace_dir}")
+        print(f"[init-dry-run] manifest={manifest_path}")
+        return 0
+
+    workspace_dir.mkdir(parents=True, exist_ok=True)
+    check_gitignore_for_tmp(base_dir)
+    print(f"[init] workspace={workspace_dir}")
+    print(f"[init] manifest={manifest_path}")
+    return 0
+
+
 def handle_inspect(args: argparse.Namespace) -> int:
     """Run the inspect subcommand."""
     pdf_path = Path(args.pdf).resolve()
@@ -391,6 +427,22 @@ def build_parser() -> argparse.ArgumentParser:
         description="Inspect and split large spec PDFs into chapter-sized files."
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    init_parser = subparsers.add_parser(
+        "init", help="Initialize .tmp/<pdf-slug>/ folder for splitting a spec PDF."
+    )
+    init_parser.add_argument("pdf", help="PDF filename or path used to name the .tmp/<pdf-slug>/ folder.")
+    init_parser.add_argument(
+        "--base-dir",
+        default=".tmp",
+        help="Base temporary workspace directory (default: .tmp).",
+    )
+    init_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview the target .tmp/<pdf-slug>/ path without creating directories.",
+    )
+    init_parser.set_defaults(func=handle_init)
 
     inspect_parser = subparsers.add_parser(
         "inspect", help="Show total page count and PDF outline/TOC preview."

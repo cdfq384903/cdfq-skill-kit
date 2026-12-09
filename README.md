@@ -42,11 +42,11 @@ cdfq-skill-kit/
 |---|---|---|
 | [analyze-code](analyze-code/SKILL.md) | 專案導覽、架構圖與介面健檢 | 唯讀靜態分析（以 C/C++ 為主，含 Python / C# / Java 邊界），產出專案目標、Mermaid 架構圖、建置操作、輕量 SBOM、現有介面評估（保留／封裝／重設計）與修改導航報告。 |
 | [code-style](code-style/SKILL.md) | 撰寫、重構、遷移或審查程式碼 | 支援 **`standard`** 與 **`baremetal-lite`**（C99 零 `malloc`、小 stack、ISR 邊界）雙 Profile，含 [core-principles.md](code-style/references/core-principles.md)、[baremetal-lite.md](code-style/references/baremetal-lite.md) 與完整 C/C++ 規範。 |
-| [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 在 IDE Agent 自動完成目錄盤點、寫入 `.tmp/` 切分清單、切出單章 PDF 與整理 LLM Wiki 草稿。 |
+| [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 先 `init` 建立依 PDF 命名的 `.tmp/<pdf-slug>/` 資料夾，自動完成目錄盤點、寫入 `plan.txt` 並切出單章小 PDF。 |
 | [learn-concept](learn-concept/SKILL.md) | 學習分析專案時遇到的陌生技術 | 用白話切入並拆解底層機制、取捨、情境與演進，學完先問測驗題數並以單選連勝（預設 3 題）驗證，最後產出含「整體概念＋個人錯題盲點」的筆記字卡。 |
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
 | [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 支援 **`standard`**（`[context] Message.` 6 級）與 **`baremetal-lite`**（極短 `<L> [<mod>] <k>=<v>` / `Event Code`、4 級編譯期裁切、ISR 零阻塞）雙 Profile。 |
-| [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki | 依 `spec-chapter-extract` 將單一小型 PDF（≤ 30 頁）轉成可查證 Markdown；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
+| [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki 原料 | 寫入前先連動 `llm-wiki-maintenance` 的 `init` 建好骨架，再將單一小型 PDF（≤ 30 頁）轉成 Markdown 存入 `LLM_WIKI/raw/`；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
 
 ### 第三方參考 Skills（由 `third-party-skills.json` 管理）
 
@@ -62,10 +62,9 @@ cdfq-skill-kit/
 ### LLM Wiki 與 Spec 知識庫工作流
 
 - **IDE Agent 端到端流程**（推薦用於大型技術規格建庫）：
-  1. **建庫**：在目標專案使用 `$llm-wiki-maintenance` 初始化 `LLM_WIKI/`（含 `raw/`、`sources/`、`topics/`、`index.md`、`log.md`）。
-  2. **切章**：使用 `$extract-spec` 盤點大份 Spec PDF 目錄、產出 `.tmp/<spec>-plan.txt` 並切出 15～30 頁單章小 PDF。
-  3. **轉檔進原料**：使用 `$pdf-to-wiki`（單檔或批次模式）將小 PDF 轉為帶頁碼與待確認標記的 Markdown 寫入 `LLM_WIKI/raw/`。
-  4. **匯入與驗證**：請 `$llm-wiki-maintenance` 執行 `ingest`，自動計算 `raw/` SHA-256、產出 `sources/`、整合 `topics/`、更新 `index.md` 與 `log.md`，並以 [wiki_verify.py](llm-wiki-maintenance/scripts/wiki_verify.py) 實測相對連結、章節錨點與雜湊完整性。
+  1. **切章與工作區 `init`**：使用 `$extract-spec` 先建立依該份 PDF 命名的 `.tmp/<pdf-slug>/` 資料夾，盤點目錄、寫入 `.tmp/<pdf-slug>/plan.txt` 並切出 15～30 頁單章小 PDF。
+  2. **轉檔進 `LLM_WIKI/raw/`（自動連動 `init`）**：使用 `$pdf-to-wiki`（單檔或批次模式）轉換小 PDF；若專案尚未建置 `LLM_WIKI/`，會先連動 `$llm-wiki-maintenance` 執行 `init` 建好完整骨架，再把帶頁碼與待確認標記的 Markdown 直接存入 `LLM_WIKI/raw/<pdf-slug>/`。
+  3. **匯入與驗證**：請 `$llm-wiki-maintenance` 執行 `ingest`，自動計算 `raw/` SHA-256、產出 `sources/`、整合 `topics/`、更新 `index.md` 與 `log.md`，並以 [wiki_verify.py](llm-wiki-maintenance/scripts/wiki_verify.py) 實測相對連結、章節錨點與雜湊完整性。
 - **NotebookLM / 網頁版 AI 三階段 Prompt 流程**（不經過本地 Agent 時使用）：
   1. **拆解規劃**：用 [spec-index-plan.md](llm-wiki/prompts/spec-index-plan.md) 先盤點目錄、頁碼偏移與拆章清單（每單元約 15～30 頁）。
   2. **切分 PDF（選配）**：用 [split_spec_pdf.py](llm-wiki/tools/split_spec_pdf.py) 依規劃清單把大 PDF 切成小章節檔（預設輸出至 `.tmp/<pdf-name>/`；NotebookLM 上傳後每次只勾選單章來源，圖表密集頁建議改以視覺模型直讀）：
@@ -92,8 +91,8 @@ cdfq-skill-kit/
 | `learn-concept` | `用 $learn-concept 教我什麼是 µDMA，並結合這個專案說明` | 白話切入＋底層機制與取捨深度講解，學完先問想做幾題（`3:2:1` 難度）、連對才 Pass，字卡會自動納入你答錯的盲點並可選存檔。 |
 | `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 支援 `standard` / `baremetal-lite`（專案未在 `AGENTS.md` 設定時會先詢問），並先查 `LLM_WIKI/` 領域縮寫。 |
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 支援 `standard` / `baremetal-lite`（專案未在 `AGENTS.md` 設定時會先詢問）；保留可回收結構與密碼遮罩。 |
-| `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 讀取目錄、寫入 `.tmp/<spec>-plan.txt` 並切出 15～30 頁小 PDF 至 `.tmp/`。 |
-| `pdf-to-wiki` | `用 $pdf-to-wiki 把 .tmp/spec/04-state.pdf 轉存進 LLM_WIKI/raw/` | 單檔 > 30 頁會停下來警告建議先用 `extract-spec`；支援指定資料夾批次轉檔。 |
+| `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 先 `init` 建立 `.tmp/<pdf-slug>/`（未建立 `.tmp/` 時自動建），寫入 `plan.txt` 並切出 15～30 頁小 PDF 至該資料夾。 |
+| `pdf-to-wiki` | `用 $pdf-to-wiki 把 .tmp/spec/04-state.pdf 轉存進 LLM_WIKI/raw/` | 寫入前先連動 `llm-wiki-maintenance` `init` 建好骨架，再直接存入 `LLM_WIKI/raw/`；單檔 > 30 頁會先警告。 |
 | `llm-wiki-maintenance` | `用 $llm-wiki-maintenance 初始化 LLM_WIKI/` 或 `LLM_WIKI 的 raw 有新資料，請執行 ingest` | 支援 `init` / `ingest` / `query` / `lint`，並跑 `wiki_verify.py` 實測連結與 SHA-256。 |
 
 ### 第三方參考 Skills（4 個）

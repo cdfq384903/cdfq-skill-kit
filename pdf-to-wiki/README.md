@@ -34,4 +34,6 @@
 
 ## 與其他 Skill 連動
 
-產出的 `.md` 預設存入 `LLM_WIKI/raw/`（標記為待人工審閱），完成後接續呼叫 **`$llm-wiki-maintenance`** 執行 `ingest`，整理進 `sources/`、`topics/`、`index.md` 與 `log.md`。
+1. **寫入前連動 `init`**：轉換前若專案尚未建置 `LLM_WIKI/`，會先連動 **`$llm-wiki-maintenance`** 的 `init` 建立完整骨架（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`）。
+2. **產出直接落入 `LLM_WIKI/raw/`**：轉換後的 `.md` 直接寫入 `LLM_WIKI/raw/<pdf-slug>/`（標記為待人工審閱）。
+3. **完成後接續 `ingest`**：接著呼叫 **`$llm-wiki-maintenance`** 執行 `ingest`，整理進 `sources/`、`topics/`、`index.md`、`log.md` 並驗證 SHA-256 與連結。
