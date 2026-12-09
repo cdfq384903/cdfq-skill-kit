@@ -26,6 +26,9 @@ cdfq-skill-kit/
     ├── tools/
     │   └── split_spec_pdf.py         # 依頁碼清單或固定頁數切分大型 Spec PDF
     └── domains/
+        ├── cmis/                 # 光模組／OIF CMIS 領域縮寫與系統邊界筆記
+        │   ├── acronyms.md
+        │   └── cmis-boundary-notes.md
         └── ev-charging/          # EV 充電／OCPP 領域詞彙與邊界筆記
             ├── acronyms.md
             └── ocpp-boundary-notes.md
@@ -71,7 +74,7 @@ cdfq-skill-kit/
      python3 llm-wiki/tools/split_spec_pdf.py split spec.pdf --manifest .tmp/plan.txt
      ```
   3. **逐章萃取與彙整**：逐單元套用 [spec-chapter-extract.md](llm-wiki/prompts/spec-chapter-extract.md) 產出人工審閱草稿；完成多章後再以 [spec-wiki-index.md](llm-wiki/prompts/spec-wiki-index.md) 彙整成領域總覽索引。
-- **Domains**：`llm-wiki/domains/` 依產業或協定領域存放共用領域縮寫詞彙表與系統邊界筆記（例如 [ev-charging](llm-wiki/domains/ev-charging/acronyms.md)）。
+- **Domains**：`llm-wiki/domains/` 依產業或協定領域存放共用領域縮寫詞彙表與系統邊界筆記（例如 [cmis](llm-wiki/domains/cmis/acronyms.md)、[ev-charging](llm-wiki/domains/ev-charging/acronyms.md)）。
 - **開發連動原則**：使用 `code-style` 或 `logging-style` 進行開發時，應先查詢專案內 `LLM_WIKI/` 與 `llm-wiki/domains/` 內對應領域定義；若該領域尚無記錄，先建立標註「初版／待人工確認」的初版文件再撰寫程式。
 
 ## Skill 操作速查（裝好後怎麼用）
