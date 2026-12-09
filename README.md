@@ -120,10 +120,15 @@ cdfq-skill-kit/
 
 將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 7 個 Skill 與第三方 4 個 Skill 的安裝：
 
-- **連結與複製策略**：一般支援 symlink 的 Agent（Cursor / Claude Code / Codex）會建立 symlink（Windows 無權限時自動改用 NTFS Junction）；**Antigravity**（含偵測到 Antigravity 時共用的 `~/.agents/skills`）因目錄掃描器會略過目錄 symlink／Junction，預設改為**實體複製**（亦可用 `--copy` 強制全部改用實體複製）。
+- **連結與複製策略**：一般支援 symlink 的 Agent（Cursor / Claude Code / Codex）會建立 symlink（Windows 無權限時自動改用 NTFS Junction）；**Antigravity**（含偵測到 Antigravity 時共用的 `~/.agents/skills` 與專案內的 `.agents/skills`）因目錄掃描器會略過目錄 symlink／Junction，預設改為**實體複製**（亦可用 `--copy` 強制全部改用實體複製）。
 - **自動偵測 Agent（不加參數時）**：會自動檢查本機是否已存在 `.gemini/antigravity`、`.cursor`、`.claude`、`.codex`、`.agents`，偵測到幾個就一次全部安裝；若皆不存在則預設建立 Antigravity。
+- **隨時查看操作指引與現況**：在終端機執行 `scripts\setup.bat --help`（或 `./scripts/setup.sh --help`）即可查看所有參數與常用範例；執行 `--list` 可列出所有 Skill 與目前安裝狀態。
 
 ```bash
+# 查看完整說明與範例 / 目前安裝狀態
+scripts\setup.bat --help
+scripts\setup.bat --list
+
 # Linux / macOS（自動偵測已安裝的 Agent）
 ./scripts/setup.sh
 
@@ -133,7 +138,7 @@ scripts\setup.bat
 # 預覽將執行的動作（不寫檔；以下參數同樣適用於 Windows 的 scripts\setup.bat）
 ./scripts/setup.sh --dry-run
 
-# 指定特定 Agent 目錄（或 --all 全裝、--local-only 只安裝本機 Skill、--copy 強制實體複製、--target <dir> 自訂路徑）
+# 指定特定 Agent 目錄（或 --all 全裝、--local-only 只安裝本機 Skill、--skill <name> 只裝指定 Skill、--copy 強制實體複製、--target <dir> 自訂路徑）
 ./scripts/setup.sh --antigravity
 ./scripts/setup.sh --codex
 ./scripts/setup.sh --agents
@@ -141,7 +146,51 @@ scripts\setup.bat
 ./scripts/setup.sh --claude
 ./scripts/setup.sh --all
 ./scripts/setup.sh --local-only
+./scripts/setup.sh --skill analyze-code
 ./scripts/setup.sh --copy
+```
+
+### 安裝到指定專案資料夾（Project-Scoped）
+
+使用 `--project <專案根目錄>` 即可將 Skill 安裝到單一專案內（不影響全域設定），預設寫入 `<專案>/.agents/skills/`（並自動為 Antigravity 採用實體複製）；亦可搭配 `--cursor`、`--claude`、`--all` 或 `--skill`：
+
+```bash
+# 安裝到指定專案的 .agents/skills/（Antigravity / Codex 共用，自動實體複製）
+scripts\setup.bat --project D:\MyProject
+./scripts/setup.sh --project /path/to/my-project
+
+# 只將特定本機 Skill 裝進指定專案
+scripts\setup.bat --project D:\MyProject --local-only --skill analyze-code --skill learn-concept
+
+# 同時裝進專案內的 .agents/skills、.cursor/skills 與 .claude/skills
+scripts\setup.bat --project D:\MyProject --all
+
+# 查看該專案目前安裝狀態
+scripts\setup.bat --list --project D:\MyProject
+```
+
+### 移除 Skill（單一或全部）
+
+使用 `--uninstall`（別名 `--remove`）即可從全域或 `--project` 指定的資料夾安全移除本套件安裝的 Skill（僅刪除指定 Skill 資料夾／連結，不會影響同一目錄下其他內建或自訂 Skill）：
+
+```bash
+# 移除全部由本套件管理的 Skill（本機 7 個 + 第三方 4 個）
+./scripts/setup.sh --uninstall
+scripts\setup.bat --uninstall
+
+# 只移除單一（或多個）指定 Skill
+./scripts/setup.sh --uninstall --skill analyze-code
+scripts\setup.bat --uninstall --skill analyze-code --skill learn-concept
+
+# 僅移除本機第一方 Skill（保留第三方 Skill）
+scripts\setup.bat --uninstall --local-only
+
+# 從指定專案資料夾移除單一或全部 Skill
+scripts\setup.bat --uninstall --project D:\MyProject --skill analyze-code
+scripts\setup.bat --uninstall --project D:\MyProject
+
+# 搭配特定 Agent 或 --dry-run 預覽將刪除的路徑
+scripts\setup.bat --uninstall --skill analyze-code --antigravity --dry-run
 ```
 
 若要手動單獨掛載本倉庫 Skill 至支援 symlink 的 Agent（如 Codex / Claude / Cursor），可使用 symlink（注意 Antigravity 會略過 symlink／Junction，建議直接執行 `setup.sh`／`setup.bat` 複製安裝）：

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install first-party skills (via symlink) and third-party skills (npx or git fallback)."""
+"""Install or uninstall first-party and third-party skills across agent directories."""
 
 from __future__ import annotations
 
@@ -22,6 +22,14 @@ AGENT_SKILL_DIRS = {
     "claude": Path.home() / ".claude" / "skills",
     "codex": Path.home() / ".codex" / "skills",
     "agents": Path.home() / ".agents" / "skills",
+}
+
+PROJECT_AGENT_SUBDIRS = {
+    "antigravity": Path(".agents") / "skills",
+    "agents": Path(".agents") / "skills",
+    "codex": Path(".agents") / "skills",
+    "cursor": Path(".cursor") / "skills",
+    "claude": Path(".claude") / "skills",
 }
 
 NPX_AGENT_MAP = {
@@ -84,19 +92,115 @@ def remove_existing_target(target_path: Path) -> None:
             target_path.unlink()
 
 
+def validate_skill_name(name: str) -> str:
+    """Validate that a skill name is a simple single directory segment."""
+    cleaned = name.strip()
+    if not cleaned or cleaned in {".", ".."} or "/" in cleaned or "\\" in cleaned:
+        raise ValueError(f"Invalid skill name: '{name}'")
+    return cleaned
+
+
+def resolve_uninstall_skill_names(
+    args: argparse.Namespace,
+    local_skills: list[Path],
+    third_party: list[dict[str, str]],
+) -> list[str]:
+    """Return ordered unique skill names to uninstall."""
+    if args.skill:
+        seen: list[str] = []
+        for raw_name in args.skill:
+            name = validate_skill_name(raw_name)
+            if name not in seen:
+                seen.append(name)
+        return seen
+
+    names = [skill.name for skill in local_skills]
+    if not args.local_only:
+        for entry in third_party:
+            name = entry["name"]
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def filter_install_skills(
+    requested: list[str] | None,
+    local_skills: list[Path],
+    third_party: list[dict[str, str]],
+) -> tuple[list[Path], list[dict[str, str]]]:
+    """Filter first-party and third-party skills when --skill is specified."""
+    if not requested:
+        return local_skills, third_party
+
+    wanted = [validate_skill_name(name) for name in requested]
+    local_by_name = {skill.name: skill for skill in local_skills}
+    third_by_name = {entry["name"]: entry for entry in third_party}
+
+    unknown = [name for name in wanted if name not in local_by_name and name not in third_by_name]
+    if unknown:
+        available = ", ".join(sorted([*local_by_name.keys(), *third_by_name.keys()]))
+        raise ValueError(
+            f"Unknown skill(s): {', '.join(unknown)}. Available: {available}"
+        )
+
+    selected_local = [local_by_name[name] for name in dict.fromkeys(wanted) if name in local_by_name]
+    selected_third = [third_by_name[name] for name in dict.fromkeys(wanted) if name in third_by_name]
+    return selected_local, selected_third
+
+
+def path_exists_or_link(path: Path) -> bool:
+    """Return True if path exists or is a symlink/junction (including broken links)."""
+    return path.is_symlink() or is_windows_reparse_point(path) or path.exists()
+
+
+def uninstall_skills(
+    skill_names: list[str],
+    target_dirs: list[Path],
+    dry_run: bool,
+) -> int:
+    """Uninstall selected skills from target agent directories without touching unrelated skills."""
+    removed_count = 0
+    for target_dir in target_dirs:
+        for name in skill_names:
+            dst_path = target_dir / name
+            if not path_exists_or_link(dst_path):
+                continue
+            if dry_run:
+                print(f"[uninstall-dry-run] would remove {dst_path}")
+            else:
+                remove_existing_target(dst_path)
+                print(f"[uninstall] removed {dst_path}")
+            removed_count += 1
+
+    if removed_count == 0:
+        print(f"[uninstall] nothing to remove (checked: {', '.join(skill_names)})")
+    else:
+        action = "would remove" if dry_run else "removed"
+        print(f"[uninstall] {action} {removed_count} skill installation(s)")
+    return removed_count
+
+
 def should_copy_local_skills(
-    target_dir: Path, agent_names: list[str], force_copy: bool, force_symlink: bool
+    target_dir: Path,
+    agent_names: list[str],
+    force_copy: bool,
+    force_symlink: bool,
+    is_project_mode: bool = False,
 ) -> bool:
     """Return True when local skills should be copied instead of linked.
 
     Antigravity skips directory symlinks and Windows junctions when scanning
-    global skill folders, so copy local skills for Antigravity targets unless
-    the caller explicitly requests symlinks.
+    global or project .agents/skills folders, so copy local skills for
+    Antigravity-compatible targets unless the caller explicitly requests symlinks.
     """
     if force_copy:
         return True
     if force_symlink:
         return False
+    if is_project_mode:
+        return target_dir.parent.name == ".agents" and (
+            not agent_names or "antigravity" in agent_names or "agents" in agent_names
+        )
     antigravity_dirs = {AGENT_SKILL_DIRS["antigravity"]}
     if "antigravity" in agent_names:
         antigravity_dirs.add(AGENT_SKILL_DIRS["agents"])
@@ -289,40 +393,151 @@ def detect_installed_agents() -> tuple[list[Path], list[str]]:
     return [AGENT_SKILL_DIRS["antigravity"]], ["antigravity"]
 
 
+def resolve_selected_agents(args: argparse.Namespace) -> list[str]:
+    """Return explicitly selected agent names from CLI flags, or empty list if none."""
+    if args.all:
+        return list(AGENT_SKILL_DIRS.keys())
+    return [name for name in AGENT_SKILL_DIRS if getattr(args, name)]
+
+
+def deduplicate_paths(paths: list[Path]) -> list[Path]:
+    """Return paths deduplicated while preserving original order."""
+    unique: list[Path] = []
+    for path in paths:
+        if path not in unique:
+            unique.append(path)
+    return unique
+
+
+def resolve_project_targets(
+    project_paths: list[str], selected_agents: list[str]
+) -> tuple[list[Path], list[str]]:
+    """Resolve skill directories inside one or more project root directories."""
+    agents_to_use = selected_agents or ["antigravity"]
+    resolved_dirs: list[Path] = []
+    for raw_project in project_paths:
+        project_root = Path(raw_project).expanduser().resolve()
+        if not project_root.is_dir():
+            raise FileNotFoundError(f"Project directory does not exist: {project_root}")
+        for agent_name in agents_to_use:
+            resolved_dirs.append(project_root / PROJECT_AGENT_SUBDIRS[agent_name])
+    return deduplicate_paths(resolved_dirs), agents_to_use
+
+
 def resolve_targets(args: argparse.Namespace) -> tuple[list[Path], list[str]]:
     """Resolve target skill directories and logical agent names from CLI flags or auto-detection."""
+    selected_agents = resolve_selected_agents(args)
+    if args.project:
+        return resolve_project_targets(args.project, selected_agents)
     if args.target:
-        return [Path(p).expanduser().resolve() for p in args.target], []
-    if args.all:
-        return list(AGENT_SKILL_DIRS.values()), list(AGENT_SKILL_DIRS.keys())
-
-    selected_dirs: list[Path] = []
-    selected_names: list[str] = []
-    for agent_name, agent_path in AGENT_SKILL_DIRS.items():
-        if getattr(args, agent_name):
-            selected_dirs.append(agent_path)
-            selected_names.append(agent_name)
-    if selected_dirs:
-        return selected_dirs, selected_names
+        return deduplicate_paths([Path(p).expanduser().resolve() for p in args.target]), []
+    if selected_agents:
+        return [AGENT_SKILL_DIRS[name] for name in selected_agents], selected_agents
     return detect_installed_agents()
+
+
+def describe_installed_kind(path: Path) -> str:
+    """Describe how a skill is installed at path for --list output."""
+    if path.is_symlink():
+        return "symlink"
+    if is_windows_reparse_point(path):
+        return "junction"
+    if path.is_dir():
+        return "copy"
+    return "file"
+
+
+def print_skill_inventory(
+    local_skills: list[Path],
+    third_party: list[dict[str, str]],
+    target_dirs: list[Path],
+) -> None:
+    """Print available skills in this kit and their installation status in target_dirs."""
+    print("[first-party skills]")
+    for skill_dir in local_skills:
+        print(f"  - {skill_dir.name}")
+
+    print("[third-party skills]")
+    if third_party:
+        for entry in third_party:
+            print(f"  - {entry['name']} ({entry['repo']})")
+    else:
+        print("  (none)")
+
+    managed_names = [s.name for s in local_skills] + [e["name"] for e in third_party]
+    print("[target status]")
+    for target_dir in target_dirs:
+        installed = [
+            f"{name} ({describe_installed_kind(target_dir / name)})"
+            for name in managed_names
+            if path_exists_or_link(target_dir / name)
+        ]
+        summary = ", ".join(installed) if installed else "(none installed)"
+        print(f"  {target_dir}: {summary}")
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Build CLI parser."""
+    examples = """examples:
+  # Install all skills (auto-detect global agents)
+  setup.py
+
+  # List available skills and current install status
+  setup.py --list
+  setup.py --list --project D:\\MyProject
+
+  # Install into a specific project folder (.agents/skills by default)
+  setup.py --project D:\\MyProject
+  setup.py --project . --local-only --skill analyze-code
+  setup.py --project D:\\MyProject --cursor --claude
+
+  # Uninstall a single skill or all kit-managed skills
+  setup.py --uninstall --skill analyze-code
+  setup.py --uninstall --local-only
+  setup.py --uninstall --project D:\\MyProject --skill analyze-code
+  setup.py --uninstall --dry-run"""
+
     parser = argparse.ArgumentParser(
-        description="Install cdfq-skill-kit first-party and third-party skills."
+        description="Install, inspect, or uninstall cdfq-skill-kit first-party and third-party skills.",
+        epilog=examples,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--list",
+        action="store_true",
+        help="List available kit skills and their status in selected target directories.",
+    )
+    mode_group.add_argument(
+        "--uninstall",
+        "--remove",
+        action="store_true",
+        help="Uninstall skills from selected target directories instead of installing.",
     )
     parser.add_argument(
+        "--skill",
+        action="append",
+        metavar="NAME",
+        help="Only install or uninstall the specified skill (can be passed multiple times).",
+    )
+    dest_group = parser.add_mutually_exclusive_group()
+    dest_group.add_argument(
+        "--project",
+        action="append",
+        metavar="DIR",
+        help="Install or uninstall into a project folder (defaults to <DIR>/.agents/skills).",
+    )
+    dest_group.add_argument(
         "--target",
         action="append",
         help="Custom target skills directory (can be passed multiple times).",
     )
-    parser.add_argument("--antigravity", action="store_true", help="Install to ~/.gemini/antigravity/skills.")
-    parser.add_argument("--cursor", action="store_true", help="Install to ~/.cursor/skills.")
-    parser.add_argument("--claude", action="store_true", help="Install to ~/.claude/skills.")
-    parser.add_argument("--codex", action="store_true", help="Install to ~/.codex/skills.")
-    parser.add_argument("--agents", action="store_true", help="Install to ~/.agents/skills (Codex / shared).")
-    parser.add_argument("--all", action="store_true", help="Install to all supported agent directories.")
+    parser.add_argument("--antigravity", action="store_true", help="Target Antigravity (~/.gemini/antigravity/skills or <project>/.agents/skills).")
+    parser.add_argument("--cursor", action="store_true", help="Target Cursor (~/.cursor/skills or <project>/.cursor/skills).")
+    parser.add_argument("--claude", action="store_true", help="Target Claude Code (~/.claude/skills or <project>/.claude/skills).")
+    parser.add_argument("--codex", action="store_true", help="Target Codex (~/.codex/skills or <project>/.agents/skills).")
+    parser.add_argument("--agents", action="store_true", help="Target shared .agents/skills (~/.agents/skills or <project>/.agents/skills).")
+    parser.add_argument("--all", action="store_true", help="Target all supported agent directories.")
     parser.add_argument(
         "--method",
         choices=["auto", "npx", "git"],
@@ -332,7 +547,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--local-only",
         action="store_true",
-        help="Only install first-party skills in this repo; skip third-party downloads.",
+        help="Only install or uninstall first-party skills in this repo; skip third-party skills.",
     )
     link_group = parser.add_mutually_exclusive_group()
     link_group.add_argument(
@@ -348,7 +563,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Print planned actions without writing files or cloning.",
+        help="Print planned actions without writing or deleting files.",
     )
     return parser
 
@@ -359,25 +574,37 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     local_skills = discover_local_skills(REPO_ROOT)
+    third_party = load_third_party_manifest(MANIFEST_PATH)
     target_dirs, agent_names = resolve_targets(args)
 
-    for target_dir in target_dirs:
-        use_copy = should_copy_local_skills(target_dir, agent_names, args.copy, args.symlink)
-        install_local_skills(local_skills, target_dir, args.dry_run, use_copy=use_copy)
-
-    if args.local_only:
+    if args.list:
+        print_skill_inventory(local_skills, third_party, target_dirs)
         return 0
 
-    third_party = load_third_party_manifest(MANIFEST_PATH)
-    if not third_party:
+    if args.uninstall:
+        skill_names = resolve_uninstall_skill_names(args, local_skills, third_party)
+        uninstall_skills(skill_names, target_dirs, args.dry_run)
+        return 0
+
+    local_skills, third_party = filter_install_skills(args.skill, local_skills, third_party)
+    is_project_mode = bool(args.project)
+
+    for target_dir in target_dirs:
+        use_copy = should_copy_local_skills(
+            target_dir, agent_names, args.copy, args.symlink, is_project_mode=is_project_mode
+        )
+        install_local_skills(local_skills, target_dir, args.dry_run, use_copy=use_copy)
+
+    if args.local_only or not third_party:
         return 0
 
     method = resolve_git_method(args.method)
-    if method == "npx" and not args.target:
+    if method == "npx" and not args.target and not args.project:
         install_via_npx(third_party, agent_names, args.dry_run)
     else:
-        if method == "npx" and args.target:
-            print("[info] --target specified; using git clone to install directly into target dirs.")
+        if method == "npx" and (args.target or args.project):
+            reason = "--project" if args.project else "--target"
+            print(f"[info] {reason} specified; using git clone to install directly into target dirs.")
         cache_root = REPO_ROOT / ".tmp" / "third-party"
         cloned_repos = sync_third_party_repos(third_party, cache_root, args.dry_run)
         for target_dir in target_dirs:
