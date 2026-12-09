@@ -9,9 +9,43 @@
 
 ## 目錄與檔案
 
-- [SKILL.md](SKILL.md)：跨語言與框架適配原則、不可違反的原則、`LLM_WIKI` 領域 key 連動與驗證重點。
-- [logging-style.md](references/logging-style.md)：完整規範（固定欄位 vs `[key:value] Message.`、`snake_case` context key 與排列順序、6 級 Level `TRACE`–`CRITICAL` 定義、參數化輸出、One Boundary One Log、Exception 記錄、Payload 單行截斷與密碼遮罩）。
+- [SKILL.md](SKILL.md)：Style Profile 檢查（`standard` vs `baremetal-lite`）、跨語言與框架適配原則、不可違反的原則、`LLM_WIKI` 領域 key 連動與驗證重點。
+- [logging-style.md](references/logging-style.md)：**詳細版（`standard`）**完整規範（固定欄位 vs `[key:value] Message.`、`snake_case` context key 與排列順序、6 級 Level `TRACE`–`CRITICAL` 定義、參數化輸出、One Boundary One Log、Exception 記錄、Payload 單行截斷與密碼遮罩）。
+- [baremetal-lite.md](references/baremetal-lite.md)：**精簡版（`baremetal-lite`）**規範（極短鍵值 `<L> [<mod>] <k>=<v>` 與極小 Flash `Event Code` 備選、4 級編譯期裁切、ISR 零阻塞輸出、小 stack 保護）。
 - [openai.yaml](agents/openai.yaml)：UI 顯示名稱與預設提示詞。
+
+## standard（詳細版）vs baremetal-lite（精簡版）差異比較
+
+| 比較項目 | `standard`（詳細版） | `baremetal-lite`（精簡版） |
+|---|---|---|
+| **適用專案** | 桌機、伺服器、OS 應用（不缺 Flash/RAM） | Flash/RAM 極小、講求時序的 Bare-Metal MCU（如 STM32 I2C、ADuCM450） |
+| **固定前綴** | ISO 8601 微秒時間戳 + `[PID:TID]` + `File:Line Func` | 省略檔名／行號／PID／TID；僅可選 `<tick_ms>` + 單字元 Level |
+| **輸出格式** | `[key:value, key:value] English sentence.`（或 JSON） | **格式 A**：`<L> [<mod>] <k>=<v>` ／ **格式 B（極小 Flash）**：`Event Code` |
+| **Log 等級** | 6 級（`TRACE` / `DEBUG` / `INFO` / `WARN` / `ERROR` / `CRITICAL`） | 4 級（`E` / `W` / `I` / `D`），支援**編譯期 `#define` 零成本裁切** |
+| **ISR／Stack 保護** | 非同步／背景 logger thread、依賴框架佇列 | **ISR 嚴禁直接輸出**（只設旗標／ring buffer 由前景印），禁開大 stack buffer |
+| **腳本回收分析** | 完整欄位直接進 log pipeline／ELK／regex | 仍保持固定結構，可用單行 regex（格式 A）或事件對照表（格式 B）還原分析 |
+
+### 同一事件輸出對比（以 I2C 讀取與 NACK 失敗為例）
+
+- **`standard`（詳細版）**：
+  ```text
+  2026-12-09T11:20:01.123456+0800 INFO [1234:5678] I2cMaster.cpp:88 ReadPage - [protocol:I2C, direction:inbound, addr:0x50, len:8, status:ok] Target read completed.
+  2026-12-09T11:20:01.130100+0800 ERROR [1234:5678] I2cMaster.cpp:94 ReadPage - [protocol:I2C, direction:outbound, addr:0x50, error_code:NACK] Target read failed; transaction aborted.
+  ```
+- **`baremetal-lite` 格式 A（預設推薦｜Compact KV，約 20～45 bytes/行）**：
+  ```text
+  I [i2c] op=rx addr=0x50 len=8 st=ok
+  E [i2c] op=rx addr=0x50 err=nack
+  ```
+- **`baremetal-lite` 格式 B（極小 Flash 備選｜Event Code + Hex，免 `snprintf`）**：
+  ```text
+  I01:0050
+  E12:0004
+  ```
+
+## Style Profile 設定
+
+在目標專案根目錄 `AGENTS.md`（或 `GEMINI.md`）設定 `logging-style: baremetal-lite` 或 `logging-style: standard`；若專案未設定且對話未指定，動手前 Agent 會先詢問。
 
 ## 怎麼用
 
@@ -29,7 +63,7 @@
 
 ## 核心規則摘要
 
-- **固定格式**：`[key:value, key:value] English sentence ending with period.`（結構化 JSON logger 則將 context 轉為對應欄位）。
-- **One Boundary, One Log**：同一個 inbound／outbound 訊息在同一層邊界只記一次；同一個 exception 只在處理邊界記一次且不可只印 `exception.what()`。
+- **格式依 Profile 一致且可機器回收**：`standard` 採 `[key:value, key:value] English sentence.`（或 JSON 欄位）；`baremetal-lite` 採 `<L> [<mod>] <k>=<v>` 或 `Event Code + Hex`，且支援編譯期裁切與 ISR 零阻塞。
+- **One Boundary, One Log**：同一個 inbound／outbound 訊息在同一層邊界只記一次；同一個 exception／錯誤只在處理邊界記一次且須保留操作 context。
 - **密碼零容忍**：任何 log level（含 `TRACE`、`DEBUG`）都絕不得記錄 password，必須在傳入 logger API 前完成遮罩；完整 payload 僅限 `TRACE` 且須單行化與截斷。
 - **Wiki 連動**：使用領域專屬 context key 與通訊方向前，先查詢專案 `LLM_WIKI/` 與 `llm-wiki/domains/`；缺漏時於開發過程先建初版再使用。

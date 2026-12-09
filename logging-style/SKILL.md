@@ -5,11 +5,26 @@ description: 跨語言（C/C++、Python、C#、Go、TypeScript 等）結構化 L
 
 # Logging Style
 
-在撰寫、修改、遷移或審查任何語言的應用程式 log 時，確保 log 具備結構化 context、清楚一致的英文訊息、合理的 level 分級與嚴格的敏感資料遮罩。
+在撰寫、修改、遷移或審查任何語言的應用程式 log 時，依專案指定的 Style Profile 套用結構化、可回收解析、合理分級且嚴格遮罩機密的 logging 規範。
+
+## Style Profile 檢查（動手前必看）
+
+本 Skill 支援兩種 Profile：
+- **`standard`（詳細版）**：適用一般桌面／伺服器／大型應用（完整 `[key:value] English sentence.` 與 6 級 `TRACE`–`CRITICAL`）。
+- **`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限、強調時序的 Bare-Metal MCU 韌體（如 STM32 I2C、ADuCM450；採極短鍵值 `<L> [<mod>] <k>=<v>` 或極小 Flash `Event Code`，4 級編譯期可裁切，ISR 零阻塞輸出）。
+
+動手修改或審查 log 前，依下列順序確認 Profile：
+1. 若使用者本次對話已明確指定 `standard` 或 `baremetal-lite`，直接採用。
+2. 否則檢查目標專案根目錄的 `AGENTS.md`（或 `GEMINI.md`）是否已設定 `logging-style: standard` 或 `logging-style: baremetal-lite`；若有則自動套用。
+3. **若兩者皆未設定**：
+   - **開發／修改／重構任務**：**先停下來詢問開發者**本專案要使用 `standard`（詳細版）還是 `baremetal-lite`（精簡版），並於確認後詢問是否協助將設定寫入專案根目錄 `AGENTS.md`（或 `GEMINI.md`）的 `## Style Profile` 區塊，供後續所有對話自動沿用。
+   - **唯讀審查任務**：不可擅自寫入檔案；應先詢問或於審查開頭明確標註暫時依專案特性假設的 Profile。
 
 ## 必讀參考
 
-執行編輯或審查前，先完整閱讀 [logging-style.md](references/logging-style.md)。該文件為詳細規範的單一真實來源。
+依選定的 Profile 完整閱讀對應參考文件（單一真實來源）：
+- **`standard`**：閱讀 [logging-style.md](references/logging-style.md)。
+- **`baremetal-lite`**：閱讀 [baremetal-lite.md](references/baremetal-lite.md)。
 
 ## 領域知識與 LLM Wiki 連動
 
@@ -29,16 +44,16 @@ description: 跨語言（C/C++、Python、C#、Go、TypeScript 等）結構化 L
    - 依規範定義之六個標準語意：`TRACE`、`DEBUG`、`INFO`、`WARN`、`ERROR`、`CRITICAL`。
    - 若框架將名稱命名為 `WARNING`、`Information`、`Fatal` 或不支援獨立 `TRACE`（如 Python 標準 `logging`），依專案設定對應至最接近等級，並於本專案保持一致。
 
-## 不可違反的原則
+## 不可違反的原則（跨 Profile 共用核心精神）
 
-- 不在 message payload 中重複 logger 已自動輸出的欄位（timestamp、level、PID/TID、檔名、行號、函式名）。
-- Context key 使用固定小寫 `snake_case`，放在訊息最前面 `[key:value, key:value] Message.`，value 不得包含換行。
-- Message body 使用英文、首字大寫、句號結尾，一筆 log 只描述一個主要事件，不寫模糊句型，不重複 context 已表達的欄位。
-- 必須使用參數化／placeholder／結構化欄位寫法，不使用字串串接，不在 log 參數中執行有副作用或昂貴的運算。
-- 絕不記錄 password；完整 payload 僅限 `TRACE` 等級，且在傳入 logger 前必須完成遮罩、單行化與大小截斷。
-- Exception log 不可只輸出 `exception.what()`／`str(e)`，須包含操作、識別 context 與處理結果，且同一錯誤只在處理邊界記錄一次。
+- **格式依 Profile 一致且可機器解析**：
+  - `standard`：遵守 `[key:value, key:value] Message.`（英文、首字大寫、句號結尾），不在 payload 重複 logger 固定欄位（timestamp、level、PID/TID、檔名、行號、函式名）。
+  - `baremetal-lite`：遵守 `<L> [<mod>] <k>=<v>` 極短鍵值格式（或極小 Flash 選用 `Event Code + Hex`），嚴禁在 ISR 內直接阻塞輸出，避免大型 stack buffer，並支援編譯期裁切未啟用等級。
+- 必須使用參數化／placeholder／結構化寫法，不使用字串串接，不在 log 參數中執行有副作用或昂貴的運算。
+- 絕不記錄 password；完整 payload 僅限最低除錯等級（`TRACE` / `baremetal-lite` 的 `D`），且在傳入 logger 前必須完成遮罩、單行化與大小截斷。
+- Exception / 錯誤 log 不可只輸出裸錯誤字串或無意義代碼，須保留操作 context 與結果。
 - 同一個 inbound／outbound protocol message 在同一層 boundary 只記錄一次（One Boundary, One Log）。
-- `CRITICAL` 只用於程序無法安全繼續的情況，記錄後必須進入終止或安全 shutdown。
+- `standard` 的 `CRITICAL` 只用於程序無法安全繼續的情況，記錄後必須進入終止或安全 shutdown。
 
 ## 審查與驗證
 

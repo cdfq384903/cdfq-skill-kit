@@ -5,7 +5,20 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 
 # Code Style
 
-在撰寫、重構、遷移或審查手寫程式碼時，依目標語言套用一致的工程品質、命名、所有權、並發、錯誤處理與安全規範。
+在撰寫、重構、遷移或審查手寫程式碼時，依目標語言與專案指定的 Style Profile 套用一致的工程品質、命名、所有權、並發、錯誤處理與安全規範。
+
+## Style Profile 檢查（動手前必看）
+
+本 Skill 支援兩種 Profile：
+- **`standard`（詳細版）**：適用一般桌面／伺服器／大型嵌入式應用（C++20、Python、C#、Go、TypeScript 等）。
+- **`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限、無 OS 的 Bare-Metal MCU 韌體（如 STM32 I2C、ADuCM450 等純 C99 專案）。
+
+動手修改或審查程式碼前，依下列順序確認 Profile：
+1. 若使用者本次對話已明確指定 `standard` 或 `baremetal-lite`，直接採用。
+2. 否則檢查目標專案根目錄的 `AGENTS.md`（或 `GEMINI.md`）是否已設定 `code-style: standard` 或 `code-style: baremetal-lite`；若有則自動套用。
+3. **若兩者皆未設定**：
+   - **開發／修改／重構任務**：**先停下來詢問開發者**本專案要使用 `standard`（詳細版）還是 `baremetal-lite`（精簡版），並於確認後詢問是否協助將設定寫入專案根目錄 `AGENTS.md`（或 `GEMINI.md`）的 `## Style Profile` 區塊，供後續所有對話自動沿用。
+   - **唯讀 Code Review 任務**：不可擅自寫入檔案；應先詢問或於審查開頭明確標註暫時依專案特性假設的 Profile。
 
 ## 規則優先順序
 
@@ -26,8 +39,8 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 
 1. **所有語言皆需遵守**通用工程標準：閱讀 [core-principles.md](references/core-principles.md)。
 2. **C / C++ 專案**：
-   - 必讀 [cpp-coding-style.md](references/cpp-coding-style.md)。
-   - 新增、改名或審查識別字時，同時閱讀 [cpp-hungarian-notation.md](references/cpp-hungarian-notation.md) 與 [acronym-rules.md](references/acronym-rules.md)。
+   - **若 Profile 為 `baremetal-lite`**：必讀 [baremetal-lite.md](references/baremetal-lite.md) 與 [acronym-rules.md](references/acronym-rules.md)，並參照 [cpp-hungarian-notation.md](references/cpp-hungarian-notation.md) 的基本型態／作用域前綴精神（忽略 C++ 容器與 smart pointer 規範）。
+   - **若 Profile 為 `standard`**：必讀 [cpp-coding-style.md](references/cpp-coding-style.md)；新增、改名或審查識別字時，同時閱讀 [cpp-hungarian-notation.md](references/cpp-hungarian-notation.md) 與 [acronym-rules.md](references/acronym-rules.md)。
 3. **Python / C# / Go / TypeScript 等其他語言**：
    - 遵循 [core-principles.md](references/core-principles.md) 與 [acronym-rules.md](references/acronym-rules.md) 的大小寫原則（不套用 C++ 輕量匈牙利前綴）。
    - 命名與排版依該語言生態慣例與專案設定（例如 Python 採 PEP 8、`snake_case`、type hints 與 `with` 資源管理；C# 採 .NET 命名慣例、Allman 大括號、`IDisposable` 與 `async/await` 最佳實務）。
