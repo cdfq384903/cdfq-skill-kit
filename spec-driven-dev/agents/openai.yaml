@@ -1,0 +1,4 @@
+interface:
+  display_name: "Spec-Driven Dev"
+  short_description: "Spec 導向規劃、Milestone 任務拆解（TODO/DOING/PARTIAL/DONE/BLOCKED）與驗證留證追蹤"
+  default_prompt: "Use $spec-driven-dev to read LLM_WIKI and the codebase baseline, propose a planning outline with verification methods for confirmation, expand into doc/tasks/<task>-tracker.md, and execute milestones with recorded verification evidence."

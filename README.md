@@ -13,6 +13,7 @@ cdfq-skill-kit/
 ├── llm-wiki-maintenance/         # Skill：管理專案 LLM_WIKI（init / ingest / query / lint / 驗證）
 ├── logging-style/                # Skill：跨語言結構化 Logging 規範與敏感資訊遮罩
 ├── pdf-to-wiki/                  # Skill：單章／小型 Spec PDF 轉 LLM Wiki Markdown（含過大防呆）
+├── spec-driven-dev/              # Skill：Spec 導向規劃、五態任務追蹤（doc/tasks/）與驗證留證
 ├── scripts/
 │   ├── setup.sh                  # Linux/macOS 一鍵安裝入口
 │   ├── setup.bat                 # Windows 一鍵安裝入口
@@ -47,6 +48,7 @@ cdfq-skill-kit/
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
 | [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 支援 **`standard`**（`[context] Message.` 6 級）與 **`baremetal-lite`**（極短 `<L> [<mod>] <k>=<v>` / `Event Code`、4 級編譯期裁切、ISR 零阻塞）雙 Profile。 |
 | [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki 原料 | 寫入前先連動 `llm-wiki-maintenance` 的 `init` 建好骨架，再將單一小型 PDF（≤ 30 頁）轉成 Markdown 存入 `LLM_WIKI/raw/`；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
+| [spec-driven-dev](spec-driven-dev/SKILL.md) | 依 Spec 規劃開發並持續追蹤驗證 | 先讀 `LLM_WIKI/` 與程式基線提出規劃大綱，確認後展開至 `doc/tasks/<任務>-tracker.md`（`TODO`/`DOING`/`PARTIAL`/`DONE`/`BLOCKED` 五態追蹤 + `tracker_check.py` 驗證留證檢查）。 |
 
 ### 第三方參考 Skills（由 `third-party-skills.json` 管理）
 
@@ -83,12 +85,13 @@ cdfq-skill-kit/
 - **Antigravity / Claude Code / Cursor**：使用 **`/skill-name`**（例如 `/analyze-code`），或直接在對話中點名技能名稱與任務（例如「用 `analyze-code` 分析這個專案」）。
 - **Codex**：使用 **`$skill-name`**（下表以 `$skill-name` 示意；在 Antigravity 中輸入 `$` 不會觸發選單，請改用 `/skill-name` 或直接點名）。
 
-### 本機第一方 Skills（7 個）
+### 本機第一方 Skills（8 個）
 
 | Skill | 一句話指令範例 | 預期結果 / 注意事項 |
 |---|---|---|
 | `analyze-code` | `用 $analyze-code 唯讀分析這個專案的架構與關鍵觀察`（或指定特定模組做重構藍圖） | 支援**全專案導覽**與**局部深挖／重構設計**雙模式；預設僅在對話輸出報告（指定路徑時才存檔）。 |
 | `learn-concept` | `用 $learn-concept 教我什麼是 µDMA，並結合這個專案說明` | 白話切入＋底層機制與取捨深度講解，學完先問想做幾題（`3:2:1` 難度）、連對才 Pass，字卡會自動納入你答錯的盲點並可選存檔。 |
+| `spec-driven-dev` | `用 $spec-driven-dev 依 LLM_WIKI 裡的 CMIS §6.3 規劃實作，先出大綱確認後展開追蹤` | 產生規劃大綱 → `doc/tasks/*-tracker.md` 五態追蹤 → 強制實測留證與 `tracker_check.py` 檢查（無證據不標 `[x]`）。 |
 | `code-style` | `依 $code-style 實作／重構這支模組` 或 `用 $code-style review 這次 diff` | 支援 `standard` / `baremetal-lite`（專案未在 `AGENTS.md` 設定時會先詢問），並先查 `LLM_WIKI/` 領域縮寫。 |
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 支援 `standard` / `baremetal-lite`（專案未在 `AGENTS.md` 設定時會先詢問）；保留可回收結構與密碼遮罩。 |
 | `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 先 `init` 建立 `.tmp/<pdf-slug>/`（未建立 `.tmp/` 時自動建），寫入 `plan.txt` 並切出 15～30 頁小 PDF 至該資料夾。 |
@@ -109,7 +112,8 @@ cdfq-skill-kit/
 1. **需求還沒想清楚**：`$thinkfirst`（理清 Prompt）→ `$grill-me`（追問敲定設計）
 2. **有新規格書要建知識庫**：`$llm-wiki-maintenance`（`init`）→ `$extract-spec`（切大 PDF）→ `$pdf-to-wiki`（轉 `.md` 進 `LLM_WIKI/raw/`）→ `$llm-wiki-maintenance`（`ingest` + 驗證）
 3. **接手分析與補齊知識**：`$analyze-code`（整體架構導覽）→ `$learn-concept`（逐一搞懂陌生知識並通過 3 連勝測驗）→ `$analyze-code`（局部深挖）
-4. **開始寫程式與審查**：`$karpathy-guidelines` + `$code-style` + `$logging-style` → `$analyze-code`（整體架構健檢）
+4. **依 Spec 規劃、開發與追蹤驗證**：`$spec-driven-dev`（讀 `LLM_WIKI/` 與基線 → 大綱確認 → `doc/tasks/*-tracker.md` 分批實作，並連動 `$karpathy-guidelines` + `$code-style` + `$logging-style`）
+5. **結案與架構健檢**：`tracker_check.py check` 確認證據齊全 → `$analyze-code`（整體架構健檢）
 
 ## 換機遷移與使用方式
 
@@ -120,7 +124,7 @@ cdfq-skill-kit/
 
 ### 一鍵安裝
 
-將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 7 個 Skill 與第三方 4 個 Skill 的安裝：
+將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 8 個 Skill 與第三方 4 個 Skill 的安裝：
 
 - **連結與複製策略**：一般支援 symlink 的 Agent（Cursor / Claude Code / Codex）會建立 symlink（Windows 無權限時自動改用 NTFS Junction）；**Antigravity**（含偵測到 Antigravity 時共用的 `~/.agents/skills` 與專案內的 `.agents/skills`）因目錄掃描器會略過目錄 symlink／Junction，預設改為**實體複製**（亦可用 `--copy` 強制全部改用實體複製）。
 - **自動偵測 Agent（不加參數時）**：會自動檢查本機是否已存在 `.gemini/antigravity`、`.cursor`、`.claude`、`.codex`、`.agents`，偵測到幾個就一次全部安裝；若皆不存在則預設建立 Antigravity。
