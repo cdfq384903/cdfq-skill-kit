@@ -17,13 +17,32 @@
 
 ## 2. 系統架構與運作流程
 
-### 架構與資料流方塊圖
+### 軟體模組架構圖（靜態分層與依賴關係）
+```mermaid
+flowchart TD
+    subgraph AppLayer["應用與協調層"]
+        Main["main.c"]
+    end
+    subgraph DomainLayer["協定與核心邏輯層"]
+        Core["CoreModule.c/.h"]
+    end
+    subgraph DriverLayer["驅動與硬體適配層"]
+        Driver["DriverApp.c/.h"]
+        Hal["Vendor HAL / BSP"]
+    end
+    Main --> Core
+    Main --> Driver
+    Driver --> Hal
+    %% 呈現各層與模組間實際依賴方向；若存在反向或跨層耦合，以虛線 -.-> 標出
+```
+
+### 架構與資料流方塊圖（動態運作與時序）
 ```mermaid
 flowchart LR
     Main["main (協調層)"] --> Setup["Board/Peripheral Setup"]
-    %% 僅使用標準節點與箭頭，節點含空白或括號時一律加雙引號，禁用 HTML 標籤如 <br>
+    %% 呈現執行期資料流、ISR 與 DMA/加速器路徑；節點含空白或括號時一律加雙引號，禁用 HTML 標籤如 <br>
 ```
-[若專案涉及複雜 ISR、DMA 雙引擎或協定多方交握，可於此處視需要補 1 張精簡 `sequenceDiagram`；否則 1 張架構方塊圖即可。]
+[若專案涉及複雜 ISR、DMA 雙引擎或協定多方交握，於此處補 1 張精簡 `sequenceDiagram`；否則以資料流方塊圖為主。]
 
 ### 分層與執行脈絡說明
 - **模組分層**：[簡述各層職責邊界]
@@ -129,4 +148,4 @@ flowchart LR
 
 ## 撰寫與相容性補充規範
 - 若專案不是 C/C++，保留對應模式的主架構，將語言特性對應到實際語言（例如 Python/C#/Java 的非同步邊界、生命週期與介面解耦）。
-- **Mermaid 防呆規則**：只使用 `flowchart LR`、`flowchart TD`、`sequenceDiagram` 或 `stateDiagram-v2`；節點數控制在 8～15 個內；禁止在 label 內寫 `<br>`、`<b>` 等 HTML 標籤或未加引號的括號/冒號。
+- **Mermaid 防呆規則**：只使用 `flowchart LR`、`flowchart TD`、`sequenceDiagram` 或 `stateDiagram-v2`；單張圖節點數控制在 8～15 個內；`subgraph` 僅限單層且標題加雙引號；禁止在 label 內寫 `<br>`、`<b>` 等 HTML 標籤或未加引號的括號/冒號。
