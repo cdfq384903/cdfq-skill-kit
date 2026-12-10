@@ -17,32 +17,46 @@
 
 ## 2. 系統架構與運作流程
 
-### 軟體模組架構圖（靜態分層與依賴關係）
+### 軟體模組架構圖（分層功能總覽）
 ```mermaid
-flowchart TD
-    subgraph AppLayer["應用與協調層"]
-        Main["main.c"]
+flowchart TB
+    subgraph L1["應用與協調層"]
+        direction LR
+        Main["main (協調主流程)"]
+        Cfg["Board/App Config (組態設定)"]
     end
-    subgraph DomainLayer["協定與核心邏輯層"]
-        Core["CoreModule.c/.h"]
+    subgraph L2["介面與通訊層"]
+        direction LR
+        Host["Host Controller"]
+        Target["Target Controller"]
     end
-    subgraph DriverLayer["驅動與硬體適配層"]
-        Driver["DriverApp.c/.h"]
+    subgraph L3["核心邏輯與協定層"]
+        direction LR
+        Core["Domain / Memory / State Machine"]
+    end
+    subgraph L4["基礎服務與硬體驅動層"]
+        direction LR
+        Dma["DMA / 加速器輔助"]
         Hal["Vendor HAL / BSP"]
+        Diag["橫切共用：Debug / Stats / Error"]
     end
-    Main --> Core
-    Main --> Driver
-    Driver --> Hal
-    %% 呈現各層與模組間實際依賴方向；若存在反向或跨層耦合，以虛線 -.-> 標出
+
+    L1 <--> L2
+    L2 <--> L3
+    L3 <--> L4
+    %% 只呈現「由上而下的分層結構與各層模組群組」（類似分層系統架構圖），不畫密密麻麻的跨模組交叉線
 ```
 
-### 架構與資料流方塊圖（動態運作與時序）
+### 模組依賴與資料流圖（耦合、資料流與時序）
 ```mermaid
 flowchart LR
-    Main["main (協調層)"] --> Setup["Board/Peripheral Setup"]
-    %% 呈現執行期資料流、ISR 與 DMA/加速器路徑；節點含空白或括號時一律加雙引號，禁用 HTML 標籤如 <br>
+    Main["main (協調層)"] --> Host["Host 模組"]
+    Main --> Target["Target 模組"]
+    Target -->|"DMA / 加速器 / CPU 路徑"| Core["Core 模組"]
+    Host -.->|"若存在跨層或白箱依賴以虛線標出"| Target
+    %% 合併模組依賴關係（含異常耦合虛線）與執行期資料流向；節點含空白或括號時一律加雙引號，禁用 HTML 標籤如 <br>
 ```
-[若專案涉及複雜 ISR、DMA 雙引擎或協定多方交握，於此處補 1 張精簡 `sequenceDiagram`；否則以資料流方塊圖為主。]
+[若專案涉及複雜 ISR、DMA 雙引擎或協定多方交握，於此處補 1 張精簡 `sequenceDiagram`；否則以資料流圖為主。]
 
 ### 分層與執行脈絡說明
 - **模組分層**：[簡述各層職責邊界]
@@ -148,4 +162,4 @@ flowchart LR
 
 ## 撰寫與相容性補充規範
 - 若專案不是 C/C++，保留對應模式的主架構，將語言特性對應到實際語言（例如 Python/C#/Java 的非同步邊界、生命週期與介面解耦）。
-- **Mermaid 防呆規則**：只使用 `flowchart LR`、`flowchart TD`、`sequenceDiagram` 或 `stateDiagram-v2`；單張圖節點數控制在 8～15 個內；`subgraph` 僅限單層且標題加雙引號；禁止在 label 內寫 `<br>`、`<b>` 等 HTML 標籤或未加引號的括號/冒號。
+- **Mermaid 防呆規則**：只使用 `flowchart TB`、`flowchart LR`、`sequenceDiagram` 或 `stateDiagram-v2`；軟體模組架構圖僅用單層 `subgraph`＋`direction LR` 呈現分層方塊並保持無交叉蜘蛛網連線；單張圖節點數控制在 8～18 個內；禁止在 label 內寫 `<br>`、`<b>` 等 HTML 標籤或未加引號的括號/冒號。

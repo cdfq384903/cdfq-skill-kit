@@ -30,7 +30,7 @@ description: 針對嵌入式與系統級專案進行唯讀架構與程式碼品�
 
 ## 圖表與建議原則
 
-- **Mermaid 相容性**：模式 A **固定提供兩類架構圖**：(1) **軟體模組架構圖**（`flowchart TD`，呈現靜態分層、`.c`/`.h` 模組歸屬與 `#include`／呼叫依賴方向），以及 (2) **資料流方塊圖**（`flowchart LR`，呈現執行期控制流、ISR／DMA／硬體資料流；遇複雜中斷／DMA／協定交握可加 1 張精簡 `sequenceDiagram`）。模式 B 可繪製模組依賴 `flowchart`、`sequenceDiagram` 或精簡 `stateDiagram-v2`。節點標籤含空白、括號、斜線或符號時一律用雙引號包住（如 `Target["I3cTargetApp (I3C0 ISR)"]`），分層 `subgraph` 僅限單層且標題加雙引號（如 `subgraph AppLayer["應用協調層"]`），不使用 HTML 標籤（如 `<br>`），並搭配簡要文字流程說明。
+- **Mermaid 相容性**：模式 A **固定提供兩類架構圖**：(1) **軟體模組架構圖**（`flowchart TB` 搭配單層 `subgraph` + `direction LR` 呈現由上而下的系統分層方塊與橫切共用模組，**保持版面乾淨、不畫蜘蛛網式跨模組交叉箭頭**），以及 (2) **模組依賴與資料流圖**（`flowchart LR` 合併呈現模組間依賴／異常虛線耦合與執行期 ISR／DMA／硬體資料流；遇複雜交握再補 1 張精簡 `sequenceDiagram`）。模式 B 可繪製模組依賴 `flowchart`、`sequenceDiagram` 或精簡 `stateDiagram-v2`。節點標籤含空白、括號、斜線或符號時一律用雙引號包住（如 `Target["I3cTargetApp (I3C0 ISR)"]`），分層 `subgraph` 標題加雙引號，不使用 HTML 標籤（如 `<br>`），並搭配簡要文字流程說明。
 - C/C++ 建議須偏向零額外開銷或可預測記憶體：避免不必要的動態配置、隱性複製、重型抽象和高頻路徑上的間接呼叫。
 - 只有在確實降低耦合或改善可測試性時，才建議 opaque context、函數指標 `ops`、靜態事件佇列或表格驅動狀態機；需簡述 RAM、ROM、執行時間與複雜度取捨。
 - 不將 C#／Java 的物件導向模式逐字移植到 C；應提供適合靜態配置、ISR 與硬體暫存器存取的 C 等效方向。
