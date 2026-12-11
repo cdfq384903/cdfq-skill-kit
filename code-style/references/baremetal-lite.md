@@ -47,3 +47,26 @@
 - 使用 `early return` 降低巢狀；單行不混寫多個敘述與副作用。
 - 不使用 magic number：暫存器遮罩、位址、緩衝區長度、逾時次數一律定義具名常數或 `enum`（無號常數加 `u` 後綴）。
 - 註解聚焦「為什麼」（硬體勘誤、暫存器讀取順序、對齊需求、不可寫某 bit 的限制），不對顯而易見的賦值寫廢話註解。
+
+## 6. STM32CubeMX／CubeIDE 產生碼保留區
+
+STM32CubeMX／CubeIDE 產生的 `.c`／`.h` 檔案仍屬自動生成碼，但成對的 `/* USER CODE BEGIN <name> */` 與 `/* USER CODE END <name> */` 之間是 ST 官方保留給韌體工程師的手寫擴充點。修改這類檔案時：
+
+- **優先寫入既有保留區**：一般功能開發、初始化與 callback 實作只能放在語意相符的 `USER CODE` 區塊；區塊外的 generated code 不直接修改。
+- **保護 marker**：不得刪除、改名、移動、重新排序或破壞 `BEGIN/END` 配對，也不得自行建立 Cube 不認得的同名保留區。
+- **依實際模板位置判斷生命週期**：CubeMX 版本、MCU family 與產生選項可能讓區塊位置略有差異；寫入前先閱讀所在函式與相鄰 generated code，不可只依區塊名稱猜測執行時機。
+- **重新產碼安全**：調整 `.ioc` 或重新 Generate Code 後，檢查 diff，確認手寫內容仍在正確保留區、沒有被覆寫或重複產生，且保留區外沒有殘留手動修改。
+- **需要突破邊界時先停下來**：若必要修正無法放入既有保留區，優先建立獨立手寫模組並由保留區呼叫；仍無法處理時，先向開發者說明再產碼風險與替代方案，不可默默修改 generated code。
+
+`main.c` 常見保留區的用途如下；若實際模板位置與此表不同，以檔案中的執行位置為準：
+
+| 保留區 | 優先放置內容 |
+|---|---|
+| `USER CODE BEGIN Includes` | 自行引入的專案／模組 header；不重複 Cube 已產生的 include。 |
+| `USER CODE BEGIN PV` | 私有模組狀態、TX/RX buffer、flag；能限制在本檔時使用 `static`，ISR 共用旗標依本規範使用 `volatile` 與必要的臨界區。 |
+| `USER CODE BEGIN 0` | 本檔私有 helper、HAL callback 與其他需在 `main()` 前定義的手寫函式。較大邏輯優先移至獨立手寫模組。 |
+| `USER CODE BEGIN 2` | Cube 完成 `HAL_Init()`、clock 與 `MX_*_Init()` 後的一次性應用／硬體啟動程式；檢查相依周邊已初始化。 |
+| `USER CODE BEGIN WHILE` | 主迴圈進入點附近的手寫控制流程；先確認該 Cube 模板中此區塊位於 `while (1)` 之前或之內。 |
+| `USER CODE BEGIN 3` | `while (1)` 內反覆執行的應用程式、狀態機與事件處理；不得加入無上限阻塞等待。 |
+
+對新建且完全由工程師維護的 `.c`／`.h` 模組，不需要仿造 `USER CODE` marker；依本規範正常組織，並從產生檔的適當保留區呼叫即可。

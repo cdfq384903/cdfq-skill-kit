@@ -68,7 +68,7 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 - **明確指定的風格遷移**：範圍內的手寫程式碼皆應統一化，依模組、規則或風險分階段執行，不保留永久例外。
 - **Code Review**：依正確性、安全性、外部契約、所有權、並發、錯誤處理、logging 與風格的順序檢查。正確性與安全問題永遠優先於版面細節。
 
-第三方程式碼、自動生成碼（Protobuf、OpenAPI、schema generator 等）與不可變更的外部契約不屬於直接改寫範圍。
+第三方程式碼、自動生成碼（Protobuf、OpenAPI、schema generator 等）與不可變更的外部契約不屬於直接改寫範圍。STM32CubeMX／CubeIDE 產生檔中的 `USER CODE BEGIN/END` 保留區屬官方提供的手寫擴充點；使用 `baremetal-lite` 時依 [baremetal-lite.md](references/baremetal-lite.md) 的規則修改，保留區以外仍視為不可直接改寫的 generated code。
 
 ## 工作流程
 
@@ -107,7 +107,7 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 每次完成修改至少應確認：
 
 - 檢查工作區無異常空白、換行或尾端格式問題（例如 `git diff --check`）。
-- 確認未意外修改自動生成碼或第三方檔案。
+- 確認未意外修改自動生成碼或第三方檔案；STM32CubeMX／CubeIDE 產生檔的手寫變更必須限制在成對的 `USER CODE BEGIN/END` 保留區內。
 - 執行專案可用的 formatter、linter、靜態分析與編譯建置。
 - 執行相關測試；若缺乏自動化測試或環境受限，明確說明原因並提供可重現的驗證步驟。
 - 若屬改名遷移，全域搜尋確認無殘留舊拼法且檔名、引用與建置設定同步完成。
