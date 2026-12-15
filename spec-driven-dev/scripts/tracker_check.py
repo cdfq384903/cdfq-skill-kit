@@ -55,6 +55,7 @@ STARTER_TEMPLATE = """# {title}
 ## 3. 目前基準狀態與修改範圍
 
 - **範例／程式碼基線**：[...]
+- **Git 提交／推送策略**：[待確認：自動 commit+push（branch: ...）／僅自動本地 commit／手動管理／無 Git repository]
 
 基準 checklist：
 - [ ] [確認目前基準可編譯／測試]

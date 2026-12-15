@@ -9,7 +9,7 @@
 
 ## 目錄與檔案
 
-- [SKILL.md](SKILL.md)：定義 5 態狀態標記、不可違反界線與 4 階段工作流程（基線讀取 → 大綱確認 → 追蹤檔展開 → 分批執行與驗證留證）。
+- [SKILL.md](SKILL.md)：定義 5 態狀態標記、不可違反界線與 4 階段工作流程（基線讀取 → 大綱與 Git 提交策略確認 → 追蹤檔展開 → 分批執行、兩段式 commit 留證與驗證）。
 - [tracker-template.md](references/tracker-template.md)：整合規劃書（目標、Spec 依據、基線、驗證手法 `V01..Vn`）與開發追蹤表（Milestone、驗收證據、驗證紀錄）。
 - [tracker_check.py](scripts/tracker_check.py)：確定性進度統計與防呆檢查腳本（支援 `init`、`status`、`check`）。
 - [openai.yaml](agents/openai.yaml)：UI 顯示名稱與預設提示詞。

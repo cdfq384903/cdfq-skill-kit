@@ -31,13 +31,14 @@ description: 以 Spec 與 LLM Wiki 為核心的漸進式開發與追蹤工作流
 3. **變更重確認閘門**：開發中若發現需求範圍、腳位／硬體假設或驗收條件需要調整，必須先停下來更新規劃與 Tracker 並重新取得確認，禁止私自偷改規格硬做。
 4. **無實測證據不得標 `[x]`**：凡有可執行的編譯、Host Unit Test 或硬體量測時，不可只憑讀 code 就標 `[x]`。缺少設備或外部條件時，誠實標為 `[~]`（`PARTIAL`）或 `[!]`（`BLOCKED`）並記錄未執行原因。
 5. **停下來詢問時必須在文字明確列出選項**：無論是否使用互動提問工具，回覆文字中都必須寫出具體選項與摘要，不可留下空白提問。
+6. **未經確認不得擅自 Commit／Push，也不得改寫已推歷史**：在開發者未明確選定 Git 提交策略與目標 branch 前，不可擅自執行 `git commit` 或 `git push`；提交時只 stage 本任務相關檔案（禁盲目 `git add -A`），且嚴禁對已 push 的 commit 執行 `--amend` 或 force push。
 
 ## 4 階段工作流程
 
 ### 階段 0｜檢查基線與現有追蹤檔
 1. 檢查目標專案 `doc/tasks/` 是否已有 `*-tracker.md`：
-   - **若已存在且使用者要接續開發**：先執行 `python3 <skill-dir>/scripts/tracker_check.py status doc/tasks/<file>-tracker.md`，閱讀「目前基準狀態」與最新「驗證紀錄」，直接從 `DOING`／下一個 `TODO`／可解鎖的 `PARTIAL` 接手（跳至階段 3）。
-   - **若為新任務**：先盤點目標專案的 `LLM_WIKI/` 規格資料、現有可建置／可測試的基線指令與 `AGENTS.md` Style Profile（若未設定 Style Profile，依 `code-style` / `logging-style` 規則先確認）。
+   - **若已存在且使用者要接續開發**：先執行 `python3 <skill-dir>/scripts/tracker_check.py status doc/tasks/<file>-tracker.md`，閱讀「目前基準狀態（含 **Git 提交／推送策略**）」與最新「驗證紀錄」，直接從 `DOING`／下一個 `TODO`／可解鎖的 `PARTIAL` 接手（跳至階段 3；若 Tracker 尚未記錄 Git 策略且專案有 Git repo，先補確認策略再動手）。
+   - **若為新任務**：先盤點目標專案的 `LLM_WIKI/` 規格資料、現有可建置／可測試的基線指令、`AGENTS.md` Style Profile（若未設定 Style Profile，依 `code-style` / `logging-style` 規則先確認），並檢查目標專案（與關聯外部專案，如 CubeIDE 專案）是否已建立 Git repository 與目前 branch。
 
 ### 階段 1｜提出規劃書大綱（停下來等確認）
 依規格來源與現有基線，先在對話中產出一份**精簡規劃大綱**（不急著展開全部細節，也先不動實作碼）：
@@ -50,12 +51,17 @@ description: 以 Spec 與 LLM Wiki 為核心的漸進式開發與追蹤工作流
 - **選項 A（確認大綱）**：展開完整規劃與寫入 `doc/tasks/<task-slug>-tracker.md`
 - **選項 B（調整範圍）**：修改 In/Out of Scope、Milestone 切分或驗證項目後再展開
 
+同時，若目標專案具備 Git repository（且尚未決定 Git 策略），一併在回覆文字列出 **Git 提交／推送策略 3 選 1** 請開發者確認（若僅為外部無 Git 專案，則直接標註 `尚未建立 Git repository`，不擅自 `git init`）：
+- **Git 選項 1｜驗證通過後自動 `commit` + `push`**：每完成一項驗證或子任務（`[x]` 或階段 `[~]`），先 commit 程式碼取得 `<sha>`、補進 Tracker 驗證紀錄再 commit Tracker，並推送至**指定目標 branch**（請開發者一併指定 branch，建議開發分支而非直接推 `main`/`master`）。
+- **Git 選項 2｜僅自動本地 `commit`（不 `push`）**：每完成一項驗證或子任務同樣執行兩段式本地 commit 留下精準 `<sha>` 與還原點，何時推送遠端由開發者統一決定。
+- **Git 選項 3｜維持手動管理 Git（不自動 `commit` / `push`）**：維持現狀，驗證紀錄僅填寫 `working tree，尚未提交`。
+
 ### 階段 2｜建立詳細規劃與追蹤文件
 取得大綱確認後，建立 `doc/tasks/<task-slug>-tracker.md`（可用腳本初始化骨架）：
 ```bash
 python3 <skill-dir>/scripts/tracker_check.py init <task-slug> --title "<任務標題>"
 ```
-嚴格參照 [tracker-template.md](references/tracker-template.md) 展開內容，確保包含：**設計修改原則**、**目前基準狀態與驗證指令**、**各 Milestone 的實作細項與驗收證據條件**、**建議執行順序**以及**驗證紀錄區**。建立後執行：
+嚴格參照 [tracker-template.md](references/tracker-template.md) 展開內容，確保包含：**設計修改原則**、**目前基準狀態與驗證指令（含已確認之 Git 提交／推送策略與目標 branch）**、**各 Milestone 的實作細項與驗收證據條件**、**建議執行順序**以及**驗證紀錄區**。建立後執行：
 ```bash
 python3 <skill-dir>/scripts/tracker_check.py check doc/tasks/<task-slug>-tracker.md
 ```
@@ -65,9 +71,15 @@ python3 <skill-dir>/scripts/tracker_check.py check doc/tasks/<task-slug>-tracker
 1. 將目標子任務標記改為 `[>]`（`DOING`）。
 2. **實作與測試**：遵守目標專案指定的 `code-style`、`logging-style`（`standard` 或 `baremetal-lite`）與 `karpathy-guidelines`（最小必要修改），同步補上 Host-side Test（若可行）。
 3. **執行驗證與收集證據**：跑編譯（建議含嚴格 warning）、Unit Test 或使用者提供的實板量測；保留實際指令與輸出摘要。
-4. **誠實更新 Tracker 狀態與驗證紀錄**：
+4. **誠實更新 Tracker、執行兩段式 Commit／Push 與留證**：
    - 依實測結果更新為 `[x]`、`[~]`（註明待補條件）或 `[!]`（註明阻塞原因）。
-   - 在「**驗證紀錄**」追加一筆完整紀錄（日期、任務、Commit／Tree、環境、測試指令或硬體配置、觀察結果、證據檔案／Test Name、剩餘限制）。
+   - **若本輪取得通過驗證的階段成果（`[x]` 或有效里程碑 `[~]`），依已確認之 Git 策略執行**：
+     - **策略為「自動 `commit` + `push`」或「僅自動本地 `commit`」（且該專案有 Git repository）**：
+       1. 只 stage 本輪任務相關的程式碼與測試檔案（禁盲目 `git add -A`），執行 `git commit` 並取得產生的 `<sha>`。
+       2. 在 Tracker 的「**驗證紀錄**」追加一筆完整紀錄，於 `Commit 或 Working Tree 參考：` 填入 `<sha> (<branch>)`（若同時涉及無 Git 之外部專案，一併註明外部專案 `尚未建立 Git repository`）。
+       3. 先執行下方確定性檢查確認 Tracker 格式正確，再單獨 stage 該 Tracker 檔案並執行 `git commit`（例如 `docs(tracker): record verification for <task>`）。嚴禁對已 push 的 commit 使用 `--amend`。
+       4. 若策略為「**自動 `commit` + `push`**」，執行 `git push` 推送至已確認之目標 branch（驗證失敗的中途 debug 狀態不當作完成驗證自動提交）。
+     - **策略為「維持手動」或專案無 Git repository**：在「**驗證紀錄**」追加一筆完整紀錄，於 `Commit 或 Working Tree 參考：` 如實填入 `working tree，尚未提交` 或 `尚未建立 Git repository`。
 5. **執行確定性檢查**：
    ```bash
    python3 <skill-dir>/scripts/tracker_check.py check doc/tasks/<task-slug>-tracker.md

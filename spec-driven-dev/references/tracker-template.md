@@ -29,6 +29,7 @@
 ## 3. 目前基準狀態與修改範圍
 
 - **範例／程式碼基線**：[以哪支既有專案／模組為起點，預計新增或修改哪些檔案]
+- **Git 提交／推送策略**：[待確認／已選定：`自動 commit + push（branch: <name>）` ｜ `僅自動本地 commit` ｜ `手動管理（不自動 commit/push）` ｜ `無 Git repository`]
 
 基準 checklist：
 - [x] [已有可編譯／可執行的基線項目]
@@ -79,6 +80,7 @@
 ## 7. 驗證紀錄
 
 每完成一項驗證或子任務就新增一筆紀錄。不可只憑 Code Inspection 就將可測試項目改為 `[x]`。
+若啟用自動 commit，採「先 commit 程式碼取得 `<sha>` → 補進下方 `Commit 或 Working Tree 參考` → 再 commit 本追蹤檔」兩段式留證。
 
 紀錄範本：
 ```text
