@@ -11,7 +11,7 @@ description: 跨語言（C/C++、Python、C#、Go、TypeScript 等）結構化 L
 
 本 Skill 支援兩種 Profile：
 - **`standard`（詳細版）**：適用一般桌面／伺服器／大型應用（完整 `[key:value] English sentence.` 與 6 級 `TRACE`–`CRITICAL`）。
-- **`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限、強調時序的 Bare-Metal MCU 韌體（如 STM32 I2C、ADuCM450；採極短鍵值 `<L> [<mod>] <k>=<v>` 或極小 Flash `Event Code`，4 級編譯期可裁切，ISR 零阻塞輸出）。
+- **`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限、強調時序的 Bare-Metal MCU 韌體（如 STM32 I2C、ADuCM450；採 `<tick_ms> <L> [key:val,...]` + optional `<Message>`／通訊方向，或極小 Flash `Event Code`，4 級編譯期可裁切，ISR 零阻塞輸出）。
 
 動手修改或審查 log 前，依下列順序確認 Profile：
 1. 若使用者本次對話已明確指定 `standard` 或 `baremetal-lite`，直接採用。
@@ -19,8 +19,11 @@ description: 跨語言（C/C++、Python、C#、Go、TypeScript 等）結構化 L
 3. **若兩者皆未設定**：
    - **開發／修改／重構任務**：**先停下來詢問開發者**，並在回覆文字中明確列出選項（不依賴可能未顯示的互動選單而留白）：
      - **選項 A｜`standard`（詳細版）**：適用桌機／伺服器／OS 應用（完整 `[key:value] English sentence.` 與 6 級 `TRACE`–`CRITICAL`）。
-     - **選項 B｜`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限的 Bare-Metal MCU（極短 `<L> [<mod>] <k>=<v>` 或 `Event Code`、4 級編譯期裁切、ISR 零阻塞）。
-     - 確認後一併詢問是否協助寫入專案根目錄 `AGENTS.md`（或 `GEMINI.md`）的 `## Style Profile` 區塊，供後續對話自動沿用。
+     - **選項 B｜`baremetal-lite`（精簡版）**：適用 Flash／RAM 受限的 Bare-Metal MCU（`<tick_ms> <L> [key:val,...]` + optional `<Message>`／方向或 `Event Code`、4 級編譯期裁切、ISR 零阻塞）。
+     - **若選用 `baremetal-lite`（且專案尚未鎖定 Context 逗號緊湊度）**：必須接著請開發者選擇 Context 逗號格式，並**在回覆中附上兩種格式的實際範例**供比較（禁止只問名詞不給範例）：
+       - **緊湊版 `[key:val,key:val]`**（逗號後無空白，省字元／頻寬）：例 `0000128 I [mod:i2c,dir:out,addr:0x50,len:8] Host ==> Target`
+       - **非緊湊版 `[key:val, key:val]`**（逗號後留一空白，較易人眼閱讀）：例 `0000128 I [mod:i2c, dir:out, addr:0x50, len:8] Host ==> Target`
+     - 確認後一併詢問是否協助寫入專案根目錄 `AGENTS.md`（或 `GEMINI.md`）的 `## Style Profile` 區塊（可同時記錄 `logging-style: baremetal-lite` 與選定的 Context 緊湊度），供後續對話自動沿用。
    - **唯讀審查任務**：不可擅自寫入檔案；應先詢問（同樣列出上述兩個選項）或於審查開頭明確標註暫時依專案特性假設的 Profile。
 
 ## 必讀參考
@@ -51,7 +54,7 @@ description: 跨語言（C/C++、Python、C#、Go、TypeScript 等）結構化 L
 
 - **格式依 Profile 一致且可機器解析**：
   - `standard`：遵守 `[key:value, key:value] Message.`（英文、首字大寫、句號結尾），不在 payload 重複 logger 固定欄位（timestamp、level、PID/TID、檔名、行號、函式名）。
-  - `baremetal-lite`：遵守 `<L> [<mod>] <k>=<v>` 極短鍵值格式（或極小 Flash 選用 `Event Code + Hex`），嚴禁在 ISR 內直接阻塞輸出，避免大型 stack buffer，並支援編譯期裁切未啟用等級。
+  - `baremetal-lite`：遵守 `<tick_ms> <L> [key:val,...]` 格式（預設強制 `<tick_ms>`，僅有電池 RTC 且離線記錄時才可改用 `YYYYMMDDHHMMSS`；省略 PID/TID 與檔名/行號/函式名；`[key:val,key:val]` 與 `[key:val, key:val]` 皆可，依確認設定統一；`<Message>` 為 optional；通訊邊界同時保留 KV 與 `==>`／`<==`／`<==>`；極小 Flash 可選 `Event Code + Hex`），嚴禁在 ISR 內直接阻塞輸出，避免大型 stack buffer，並支援編譯期裁切未啟用等級。
 - 必須使用參數化／placeholder／結構化寫法，不使用字串串接，不在 log 參數中執行有副作用或昂貴的運算。
 - 絕不記錄 password；完整 payload 僅限最低除錯等級（`TRACE` / `baremetal-lite` 的 `D`），且在傳入 logger 前必須完成遮罩、單行化與大小截斷。
 - Exception / 錯誤 log 不可只輸出裸錯誤字串或無意義代碼，須保留操作 context 與結果。

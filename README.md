@@ -46,7 +46,7 @@ cdfq-skill-kit/
 | [extract-spec](extract-spec/SKILL.md) | 處理大型技術規格 PDF | 先 `init` 建立依 PDF 命名的 `.tmp/<pdf-slug>/` 資料夾，自動完成目錄盤點、寫入 `plan.txt` 並切出單章小 PDF。 |
 | [learn-concept](learn-concept/SKILL.md) | 學習分析專案時遇到的陌生技術 | 用白話切入並拆解底層機制、取捨、情境與演進，學完先問測驗題數並以單選連勝（預設 3 題）驗證，最後產出含「整體概念＋個人錯題盲點」的筆記字卡。 |
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
-| [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 支援 **`standard`**（`[context] Message.` 6 級）與 **`baremetal-lite`**（極短 `<L> [<mod>] <k>=<v>` / `Event Code`、4 級編譯期裁切、ISR 零阻塞）雙 Profile。 |
+| [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 支援 **`standard`**（`[context] Message.` 6 級）與 **`baremetal-lite`**（`<tick_ms> <L> [key:val,...]` + optional `<Message>`／方向或 `Event Code`、4 級編譯期裁切、ISR 零阻塞）雙 Profile。 |
 | [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki 原料 | 寫入前先連動 `llm-wiki-maintenance` 的 `init` 建好骨架，再將單一小型 PDF（≤ 30 頁）轉成 Markdown 存入 `LLM_WIKI/raw/`；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
 | [spec-driven-dev](spec-driven-dev/SKILL.md) | 依 Spec 規劃開發並持續追蹤驗證 | 先讀 `LLM_WIKI/` 與程式基線提出規劃大綱，確認後展開至 `doc/tasks/<任務>-tracker.md`（`TODO`/`DOING`/`PARTIAL`/`DONE`/`BLOCKED` 五態追蹤 + `tracker_check.py` 驗證留證檢查）。 |
 
