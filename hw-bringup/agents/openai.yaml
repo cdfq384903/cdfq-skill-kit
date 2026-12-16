@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hardware Bring-Up"
+  short_description: "實體硬體接線拓撲釐清、MCU/MPU 模擬方案選型與 Mermaid 硬體架構圖規劃"
+  default_prompt: "Use $hw-bringup to inspect project hardware/pin configs, clarify Host/Slave wiring or MCU/MPU simulation architecture with Mermaid diagrams, note physical verification boundaries, and automatically save the bring-up plan to doc/hw/<task-slug>-bringup.md."
