@@ -32,11 +32,25 @@ description: 以 Spec 與 LLM Wiki 為核心的漸進式開發與追蹤工作流
 4. **無實測證據不得標 `[x]`**：凡有可執行的編譯、Host Unit Test 或硬體量測時，不可只憑讀 code 就標 `[x]`。缺少設備或外部條件時，誠實標為 `[~]`（`PARTIAL`）或 `[!]`（`BLOCKED`）並記錄未執行原因。
 5. **停下來詢問時必須在文字明確列出選項**：無論是否使用互動提問工具，回覆文字中都必須寫出具體選項與摘要，不可留下空白提問。
 6. **未經確認不得擅自 Commit／Push，也不得改寫已推歷史**：在開發者未明確選定 Git 提交策略與目標 branch 前，不可擅自執行 `git commit` 或 `git push`；提交時只 stage 本任務相關檔案（禁盲目 `git add -A`），且嚴禁對已 push 的 commit 執行 `--amend` 或 force push。
+7. **禁止私自將任務約束升級為全專案 Subrule**：單次任務衍生的細部約束預設僅保留於當前 `doc/tasks/*-tracker.md`（Tier 3）；未經開發者明確核准，不得擅自新增或修改專案級 `.agents/rules/*.md`（或 `.cursor/rules/*.mdc`）。
+
+## 三層規則治理與 Subrule 升級閘門（多人協作防呆）
+
+為避免多人／多對話開發時各 Agent 各自衍生規則造成衝突或產生「沒人讀到的影子規則」，所有約束依以下三層治理：
+
+| 層級 | 位置 | 定位與原則 |
+|---|---|---|
+| **Tier 1｜Golden Rule** | 根目錄 `AGENTS.md`（或 `GEMINI.md`） | 存放全專案不變鐵律、Style Profile 與現行有效 Subrules 索引，維持精簡。 |
+| **Tier 2｜Project Subrule** | **`.agents/rules/<topic>.md`**（若專案同時用 Cursor 則對應 `.cursor/rules/*.mdc`） | 存放跨任務持續有效、Agent 會自動探索載入的強制邊界／契約規則。建議設定 `description`、`globs` 適用範圍與 `Status: ACTIVE / SUPERSEDED`，保持精簡可執行；長篇架構說明與圖表留在 `doc/` 或 `LLM_WIKI/`。 |
+| **Tier 3｜Task Rule** | `doc/tasks/<task>-tracker.md`（§2） | 單次任務衍生的設計約束與檢查條件，僅對該任務有效，結案後不自動外溢。 |
+
+- **升級閘門（Rule Promotion）**：只有經開發者確認「需長期跨人／跨任務遵守」的約束，才可從 Tier 3 升級寫入 `.agents/rules/<topic>.md` 並於 `AGENTS.md` 索引登記；若新規則取代舊架構或舊邊界文件，必須同步將舊檔標註 `Status: SUPERSEDED` 或移入封存區。
 
 ## 4 階段工作流程
 
 ### 階段 0｜檢查基線與現有追蹤檔
-1. 檢查目標專案 `doc/tasks/` 是否已有 `*-tracker.md`：
+1. 檢查目標專案的現行規則層（`AGENTS.md` 與 `.agents/rules/*.md`，若專案有使用 Cursor 亦檢查 `.cursor/rules/*.mdc`）；若偵測到 `doc/` 內存在未登錄或互相衝突的舊架構／邊界文件，先提醒開發者確認何者為現行基準。
+2. 檢查目標專案 `doc/tasks/` 是否已有 `*-tracker.md`：
    - **若已存在且使用者要接續開發**：先執行 `python3 <skill-dir>/scripts/tracker_check.py status doc/tasks/<file>-tracker.md`，閱讀「目前基準狀態（含 **Git 提交／推送策略**）」與最新「驗證紀錄」，直接從 `DOING`／下一個 `TODO`／可解鎖的 `PARTIAL` 接手（跳至階段 3；若 Tracker 尚未記錄 Git 策略且專案有 Git repo，先補確認策略再動手）。
    - **若為新任務**：先盤點目標專案的 `LLM_WIKI/` 規格資料、現有可建置／可測試的基線指令、`AGENTS.md` Style Profile（若未設定 Style Profile，依 `code-style` / `logging-style` 規則先確認），並檢查目標專案（與關聯外部專案，如 CubeIDE 專案）是否已建立 Git repository 與目前 branch。
 
@@ -93,3 +107,5 @@ python3 <skill-dir>/scripts/tracker_check.py status doc/tasks/<task-slug>-tracke
 python3 <skill-dir>/scripts/tracker_check.py check doc/tasks/<task-slug>-tracker.md --strict
 ```
 若仍有因缺乏實體硬體／儀器而無法執行的 `[~]` 或 `[!]` 項目，不可強行改為 `[x]`；在結案回報中清楚區分「**已取得實測證據的 `[x]` 項目**」與「**尚待實板／外部條件的 `[~]`／`[!]` 項目與原因**」。
+
+若本輪任務（Tier 3）有衍生出值得全團隊長期沿用的模組邊界或介面契約，於結案時列出建議清單並詢問開發者是否升級寫入 `.agents/rules/<topic>.md`（Tier 2）。
