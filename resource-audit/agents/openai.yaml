@@ -1,0 +1,4 @@
+interface:
+  display_name: "Resource Audit"
+  short_description: "MCU/MPU 開發後資源量化（使用率%與WARN/FAIL）、安全邊界掃描、Soak 穩定度與 DMA/架構決策"
+  default_prompt: "Use $resource-audit to confirm resource limits first, scan build artifacts or runtime snapshots with scripts/audit_scan.py, evaluate stability and timing/DMA necessity, and automatically save the report to doc/audit/<target>-audit.md."

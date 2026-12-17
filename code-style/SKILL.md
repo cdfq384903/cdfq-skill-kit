@@ -44,6 +44,7 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 2. **C / C++ 專案**：
    - **若 Profile 為 `baremetal-lite`**：必讀 [baremetal-lite.md](references/baremetal-lite.md) 與 [acronym-rules.md](references/acronym-rules.md)，並參照 [cpp-hungarian-notation.md](references/cpp-hungarian-notation.md) 的基本型態／作用域前綴精神（忽略 C++ 容器與 smart pointer 規範）。
    - **若 Profile 為 `standard`**：必讀 [cpp-coding-style.md](references/cpp-coding-style.md)；新增、改名或審查識別字時，同時閱讀 [cpp-hungarian-notation.md](references/cpp-hungarian-notation.md) 與 [acronym-rules.md](references/acronym-rules.md)。
+   - **專案縮寫說明檔（`ABBREVIATIONS.md`）**：參照 [abbreviations-template.md](references/abbreviations-template.md)（見下方「專案縮寫說明檔建立與維護」）。
 3. **Python / C# / Go / TypeScript 等其他語言**：
    - 遵循 [core-principles.md](references/core-principles.md) 與 [acronym-rules.md](references/acronym-rules.md) 的大小寫原則（不套用 C++ 輕量匈牙利前綴）。
    - 命名與排版依該語言生態慣例與專案設定（例如 Python 採 PEP 8、`snake_case`、type hints 與 `with` 資源管理；C# 採 .NET 命名慣例、Allman 大括號、`IDisposable` 與 `async/await` 最佳實務）。
@@ -60,6 +61,16 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 2. **查無定義先建初版（開發過程）**：若該領域尚未在 wiki 收錄，或開發過程中出現尚未記載的新領域縮寫與邊界慣例，**先建立一版初版**（例如寫入 `LLM_WIKI/topics/`／`LLM_WIKI/raw/` 並透過 `$llm-wiki-maintenance` 納入，或建於 `llm-wiki/domains/<領域>/acronyms.md`、專案 `doc/`），清楚標註「初版／待人工確認」，再據此撰寫一致的程式碼。
 3. **純審查任務不擅自寫檔**：若本次僅執行唯讀 Code Review，不自行新增檔案，改於審查結果列出缺少的領域定義與建議初版。
 
+## 專案縮寫說明檔建立與維護（`ABBREVIATIONS.md`）
+
+由於 C / C++ 專案採用輕量匈牙利前綴（如 `m_`、`s_`、`g_`、`b`、`by`、`n`、`ptr`/`uptr` 等）與領域縮寫，為避免新進開發者或審查者看不懂前綴與簡稱：
+
+1. **初次開發自動建立**：在 C / C++ 專案執行開發、重構或遷移任務（非唯讀審查）且專案根目錄尚未存在 `ABBREVIATIONS.md`（且 `AGENTS.md` 未另指定縮寫說明檔路徑）時，確認 Style Profile 後，依 [abbreviations-template.md](references/abbreviations-template.md) **自動在目標專案根目錄建立 `ABBREVIATIONS.md`**（依 `standard` 或 `baremetal-lite` 裁切對應前綴表，並填入本次開發實際用到的領域縮寫）。
+2. **後續開發同步補充**：若開發過程中新增了該專案先前未記錄的自訂縮寫或邊界前綴，應同步補錄至 `ABBREVIATIONS.md`（若同時使用 `LLM_WIKI/`，保持名詞與縮寫一致）。
+3. **唯讀審查／非 C++ 語言**：
+   - **唯讀 Code Review**：不擅自新增 `ABBREVIATIONS.md`，於審查結論提醒缺少根目錄縮寫說明檔並建議補建。
+   - **Python / C# / Go / TypeScript 等語言**：不使用匈牙利前綴，不產生前綴對照表（僅在專案需要領域專有名詞縮寫總表時，建立領域縮寫章節）。
+
 ## 任務範圍分類
 
 動手前先界定本次任務類型：
@@ -73,7 +84,7 @@ description: 跨語言與 C/C++ 程式碼風格、命名、資源所有權、並
 ## 工作流程
 
 1. 先閱讀目標專案的指引、既有設定（`.clang-format`、`pyproject.toml`、`.editorconfig` 等）、相關 diff 與鄰近程式碼，掌握專案既有慣例。
-2. 查詢對應領域的 `llm-wiki/domains/`（或專案詞彙表／說明文件）；開發過程中若尚未建立該領域規範或出現新縮寫，先建立一版初版（「初版／待人工確認」）。
+2. 查詢對應領域的 `llm-wiki/domains/`（或專案詞彙表／說明文件）；開發過程中若尚未建立該領域規範或出現新縮寫，先建立一版初版（「初版／待人工確認」）。若屬 C / C++ 專案開發且根目錄尚無 `ABBREVIATIONS.md`，確認 Style Profile 後自動依 [abbreviations-template.md](references/abbreviations-template.md) 建立 `ABBREVIATIONS.md`。
 3. 標出外部邊界、自動生成碼與手寫程式範圍。
 4. 定義最小且連貫的修改範圍；保留使用者尚未提交的無關變更。
 5. 實作變更；若牽涉符號或檔案改名，同步更新宣告、定義、呼叫端、檔名、import/include、建置設定、測試與文件。

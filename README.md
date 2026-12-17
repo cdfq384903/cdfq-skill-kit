@@ -14,6 +14,7 @@ cdfq-skill-kit/
 ├── llm-wiki-maintenance/         # Skill：管理專案 LLM_WIKI（init / ingest / query / lint / 驗證）
 ├── logging-style/                # Skill：跨語言結構化 Logging 規範與敏感資訊遮罩
 ├── pdf-to-wiki/                  # Skill：單章／小型 Spec PDF 轉 LLM Wiki Markdown（含過大防呆）
+├── resource-audit/               # Skill：MCU/MPU 開發後資源量化（使用率%／WARN／FAIL）、Soak 與 DMA/架構決策
 ├── spec-driven-dev/              # Skill：Spec 導向規劃、五態任務追蹤（doc/tasks/）與驗證留證
 ├── scripts/
 │   ├── setup.sh                  # Linux/macOS 一鍵安裝入口
@@ -50,6 +51,7 @@ cdfq-skill-kit/
 | [llm-wiki-maintenance](llm-wiki-maintenance/SKILL.md) | 管理專案 `LLM_WIKI/` 知識庫 | 初始化 `LLM_WIKI/`（`raw/`、`sources/`、`topics/`、`index.md`、`log.md`），支援 `ingest`、`query`、`lint` 與 Python 實測 SHA-256／相對連結／錨點驗證。 |
 | [logging-style](logging-style/SKILL.md) | 新增、修改或審查應用程式 Log | 支援 **`standard`**（`[context] Message.` 6 級）與 **`baremetal-lite`**（`<tick_ms> <L> [key:val,...]` + optional `<Message>`／方向或 `Event Code`、4 級編譯期裁切、ISR 零阻塞）雙 Profile。 |
 | [pdf-to-wiki](pdf-to-wiki/SKILL.md) | 將單章或短 PDF 轉為 Wiki 原料 | 寫入前先連動 `llm-wiki-maintenance` 的 `init` 建好骨架，再將單一小型 PDF（≤ 30 頁）轉成 Markdown 存入 `LLM_WIKI/raw/`；遇過大 PDF 會先警告並建議改用 `extract-spec` 細分。 |
+| [resource-audit](resource-audit/SKILL.md) | 開發後資源量化、穩定度與速度審查 | 支援 **`mcu-baremetal`**（`.map`/`.su`/`.ld`）與 **`mpu-linux`**（`VmRSS`/FD/Rootfs）雙 Profile；先確認資源上限並計算使用率 `%`（`WARN >= 80%`/`FAIL >= 95%`）、掃描安全邊界、評估 Soak 與 DMA/架構升級必要性，自動寫入 `doc/audit/<target>-audit.md`。 |
 | [spec-driven-dev](spec-driven-dev/SKILL.md) | 依 Spec 規劃開發並持續追蹤驗證 | 先讀 `LLM_WIKI/` 與程式基線提出規劃大綱，確認後展開至 `doc/tasks/<任務>-tracker.md`（`TODO`/`DOING`/`PARTIAL`/`DONE`/`BLOCKED` 五態追蹤 + `tracker_check.py` 驗證留證檢查）。 |
 
 ### 第三方參考 Skills（由 `third-party-skills.json` 管理）
@@ -87,7 +89,7 @@ cdfq-skill-kit/
 - **Antigravity / Claude Code / Cursor**：使用 **`/skill-name`**（例如 `/analyze-code`），或直接在對話中點名技能名稱與任務（例如「用 `analyze-code` 分析這個專案」）。
 - **Codex**：使用 **`$skill-name`**（下表以 `$skill-name` 示意；在 Antigravity 中輸入 `$` 不會觸發選單，請改用 `/skill-name` 或直接點名）。
 
-### 本機第一方 Skills（9 個）
+### 本機第一方 Skills（10 個）
 
 | Skill | 一句話指令範例 | 預期結果 / 注意事項 |
 |---|---|---|
@@ -99,6 +101,7 @@ cdfq-skill-kit/
 | `logging-style` | `依 $logging-style 統一這個檔案的 log 格式與等級` | 支援 `standard` / `baremetal-lite`（專案未在 `AGENTS.md` 設定時會先詢問）；保留可回收結構與密碼遮罩。 |
 | `extract-spec` | `用 $extract-spec 幫我盤點 .tmp/spec.pdf 目錄並切出單章 PDF` | 先 `init` 建立 `.tmp/<pdf-slug>/`（未建立 `.tmp/` 時自動建），寫入 `plan.txt` 並切出 15～30 頁小 PDF 至該資料夾。 |
 | `pdf-to-wiki` | `用 $pdf-to-wiki 把 .tmp/spec/04-state.pdf 轉存進 LLM_WIKI/raw/` | 寫入前先連動 `llm-wiki-maintenance` `init` 建好骨架，再直接存入 `LLM_WIKI/raw/`；單檔 > 30 頁會先警告。 |
+| `resource-audit` | `用 $resource-audit 掃描 .map/.su 與 soak 結果並評估 DMA 必要性` | 支援 MCU/MPU 雙 Profile；先確認資源上限與使用率門檻（`WARN >= 80%`/`FAIL >= 95%`），自動寫入 `doc/audit/<target>-audit.md` 並產出驗證摘要。 |
 | `llm-wiki-maintenance` | `用 $llm-wiki-maintenance 初始化 LLM_WIKI/` 或 `LLM_WIKI 的 raw 有新資料，請執行 ingest` | 支援 `init` / `ingest` / `query` / `lint`，並跑 `wiki_verify.py` 實測連結與 SHA-256。 |
 
 ### 第三方參考 Skills（4 個）
@@ -117,7 +120,7 @@ cdfq-skill-kit/
 3. **接手分析與補齊知識**：`$analyze-code`（整體架構導覽）→ `$learn-concept`（逐一搞懂陌生知識並通過 3 連勝測驗）→ `$analyze-code`（局部深挖）
 4. **釐清硬體接線或模擬環境**：`$hw-bringup`（確認 Host/Slave 接線與電氣邊界，或決定 MCU/MPU 模擬方案並輸出 Mermaid 架構圖）
 5. **依 Spec 規劃、開發與追蹤驗證**：`$spec-driven-dev`（讀 `LLM_WIKI/` 與基線 → 大綱確認 → `doc/tasks/*-tracker.md` 分批實作，並連動 `$karpathy-guidelines` + `$code-style` + `$logging-style`）
-6. **結案與架構健檢**：`tracker_check.py check` 確認證據齊全 → `$analyze-code`（整體架構健檢）
+6. **開發後量化審查與結案**：`$resource-audit`（確認資源上限、量化 Flash/RAM/Stack/RSS 使用率 `%`、Soak 與 DMA/架構決策，自動寫入 `doc/audit/`）→ `tracker_check.py check` 確認證據齊全 → `$analyze-code`（整體架構健檢）
 
 ## 換機遷移與使用方式
 
@@ -128,7 +131,7 @@ cdfq-skill-kit/
 
 ### 一鍵安裝
 
-將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 9 個 Skill 與第三方 4 個 Skill 的安裝：
+將本倉庫 clone 至新機器後，依作業系統執行 [setup.sh](scripts/setup.sh)（Linux/macOS）或 [setup.bat](scripts/setup.bat)（Windows），即可一次完成本倉庫 10 個 Skill 與第三方 4 個 Skill 的安裝：
 
 - **連結與複製策略**：一般支援 symlink 的 Agent（Cursor / Claude Code / Codex）會建立 symlink（Windows 無權限時自動改用 NTFS Junction）；**Antigravity**（含偵測到 Antigravity 時共用的 `~/.agents/skills` 與專案內的 `.agents/skills`）因目錄掃描器會略過目錄 symlink／Junction，預設改為**實體複製**（亦可用 `--copy` 強制全部改用實體複製）。
 - **自動偵測 Agent（不加參數時）**：會自動檢查本機是否已存在 `.gemini/antigravity`、`.cursor`、`.claude`、`.codex`、`.agents`，偵測到幾個就一次全部安裝；若皆不存在則預設建立 Antigravity。
@@ -184,7 +187,7 @@ scripts\setup.bat --list --project D:\MyProject
 使用 `--uninstall`（別名 `--remove`）即可從全域或 `--project` 指定的資料夾安全移除本套件安裝的 Skill（僅刪除指定 Skill 資料夾／連結，不會影響同一目錄下其他內建或自訂 Skill）：
 
 ```bash
-# 移除全部由本套件管理的 Skill（本機 9 個 + 第三方 4 個）
+# 移除全部由本套件管理的 Skill（本機 10 個 + 第三方 4 個）
 ./scripts/setup.sh --uninstall
 scripts\setup.bat --uninstall
 
@@ -213,6 +216,7 @@ ln -s /path/to/cdfq-skill-kit/hw-bringup           ~/.codex/skills/hw-bringup
 ln -s /path/to/cdfq-skill-kit/llm-wiki-maintenance ~/.codex/skills/llm-wiki-maintenance
 ln -s /path/to/cdfq-skill-kit/logging-style        ~/.codex/skills/logging-style
 ln -s /path/to/cdfq-skill-kit/pdf-to-wiki          ~/.codex/skills/pdf-to-wiki
+ln -s /path/to/cdfq-skill-kit/resource-audit       ~/.codex/skills/resource-audit
 ```
 
 更新倉庫內容時只需 `git pull`：透過 symlink／Junction 掛載的目錄會自動同步；**Antigravity 的實體複製目錄**則需再執行一次 `./scripts/setup.sh --local-only`（或 `scripts\setup.bat --local-only`）同步。若第三方 Skill 有上游更新，重新執行 `./scripts/setup.sh` 或 `scripts\setup.bat` 即可。

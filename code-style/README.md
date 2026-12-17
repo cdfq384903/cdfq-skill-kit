@@ -15,6 +15,7 @@
 - [acronym-rules.md](references/acronym-rules.md)：通用縮寫規則（`Id`/`Url`/`Uri`/`Uuid` 視為單字、避免 `FW`/`DB`/`SHM` 等模糊簡寫、保留標準協定大寫）。
 - [cpp-coding-style.md](references/cpp-coding-style.md)：C/C++ 詳細規範（C++20/C99、Allman 大括號、4 spaces、120 字元、Include 順序、`#pragma once`、RAII、Ownership、Concurrency、C callback 邊界與 Checklist）。
 - [cpp-hungarian-notation.md](references/cpp-hungarian-notation.md)：C/C++ 輕量匈牙利命名（`b`/`by`/`ch`/`n`/`f`/`d`/`str`、容器前綴、`ptr`/`uptr`/`sptr`/`wptr`、`m_`/`s_`/`g_`）。
+- [abbreviations-template.md](references/abbreviations-template.md)：C/C++ 專案根目錄 `ABBREVIATIONS.md` 範本（`standard` 與 `baremetal-lite` 雙版本，供初次開發時自動建立）。
 - [openai.yaml](agents/openai.yaml)：UI 顯示名稱與預設提示詞。
 
 ## standard（詳細版）vs baremetal-lite（精簡版）差異比較
@@ -80,4 +81,4 @@
 1. **C / C++（`standard`）**：套用 `core-principles.md` + `cpp-coding-style.md` + `cpp-hungarian-notation.md` + `acronym-rules.md`。
 2. **C Bare-Metal（`baremetal-lite`）**：套用 `core-principles.md`（排除 OS／動態記憶體假設）+ `baremetal-lite.md` + `acronym-rules.md`，並參考 `cpp-hungarian-notation.md` 基本前綴精神。
 3. **Python / C# / Go / TypeScript 等高階語言**：套用 `core-principles.md` + `acronym-rules.md`，並遵循該語言生態慣例（**不套用** C++ 輕量匈牙利前綴）。
-4. **Wiki 連動**：實作前先查詢專案內的 `LLM_WIKI/` 與 `llm-wiki/domains/`；開發時若尚未收錄該領域詞彙，先建立標註「初版／待人工確認」的對照文件再命名。涉及寫入或審查 log 時搭配 **`$logging-style`**。
+4. **Wiki 與縮寫說明連動**：實作前先查詢專案內的 `LLM_WIKI/` 與 `llm-wiki/domains/`；C / C++ 專案初次開發時若根目錄尚無 `ABBREVIATIONS.md`，會自動依選定的 Profile 建立輕量匈牙利前綴＋領域縮寫說明檔（後續開發同步補充）。涉及寫入或審查 log 時搭配 **`$logging-style`**。
